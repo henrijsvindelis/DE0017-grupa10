@@ -15,7 +15,7 @@ Docker runs the app and the database with fixed versions (Node.js 22, MongoDB 7)
 
 ```
 git clone https://github.com/henrijsvindelis/DE0017-grupa10.git
-cd DE0017-grupa10/VScode
+cd ".\VScode"
 ```
 
 ### 3. Add the AI keys
