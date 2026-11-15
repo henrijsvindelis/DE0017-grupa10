@@ -23,9 +23,10 @@ function LeafIcon() {
 
 function MenuCard({ item, canDelete, onDelete, deleting, canEdit, onEdit, className = '' }) {
   const isRecipe = item.type === 'recipe';
+  const [showSteps, setShowSteps] = useState(false);
 
   return (
-    <article className={`group relative rounded-2xl border border-forest/10 bg-white p-6 shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-lg ${className}`}>
+    <article className={`group relative flex flex-col overflow-hidden rounded-2xl border border-forest/10 bg-white p-6 shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-lg ${className}`}>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
         <span className="rounded-full bg-sage/60 px-3 py-1 text-xs font-bold uppercase tracking-wider text-forest">
           {isRecipe ? 'Recipe' : 'Food item'}
@@ -69,10 +70,33 @@ function MenuCard({ item, canDelete, onDelete, deleting, canEdit, onEdit, classN
             <span className="rounded-lg bg-cream px-3 py-2 text-xs font-semibold text-ink/70">{item.amount_portions} portions</span>
             <span className="rounded-lg bg-cream px-3 py-2 text-xs font-semibold text-ink/70">{item.caloryperportion} kcal / portion</span>
           </div>
-          <details className="border-t border-forest/10 pt-4 text-sm">
-            <summary className="cursor-pointer font-semibold text-forest marker:text-terracotta">See cooking steps</summary>
-            <p className="mb-0 mt-3 whitespace-pre-line leading-6 text-ink/65">{item.cooking_steps}</p>
-          </details>
+          <div className="mt-auto border-t border-forest/10 pt-4 text-sm">
+            <button
+              type="button"
+              onClick={() => setShowSteps(true)}
+              aria-expanded={showSteps}
+              className="font-semibold text-forest transition hover:text-terracotta"
+            >
+              <span className="text-terracotta">▸</span> See cooking steps
+            </button>
+          </div>
+          {showSteps && (
+            // Soļi atveras virs kartītes, lai kartītes izmērs nemainās un visas paliek vienā augstumā
+            <div className="absolute inset-0 z-10 flex flex-col bg-white p-6">
+              <div className="mb-3 flex items-start justify-between gap-3">
+                <h4 className="mb-0 font-display text-xl leading-tight text-forest">{item.name}</h4>
+                <button
+                  type="button"
+                  onClick={() => setShowSteps(false)}
+                  aria-label="Close cooking steps"
+                  className="grid size-7 shrink-0 place-items-center rounded-full bg-cream text-lg leading-none text-forest transition hover:bg-forest hover:text-white"
+                >
+                  ×
+                </button>
+              </div>
+              <p className="mb-0 min-h-0 flex-1 overflow-y-auto whitespace-pre-line pr-1 text-sm leading-6 text-ink/65">{item.cooking_steps}</p>
+            </div>
+          )}
         </>
       ) : (
         <>
@@ -98,7 +122,7 @@ function MenuCard({ item, canDelete, onDelete, deleting, canEdit, onEdit, classN
   );
 }
 
-function MenuGroup({ title, items, loading, type, canDelete, canEdit, onDelete, onEdit, deletingId, carousel = false }) {
+function MenuGroup({ title, items, loading, type, canDelete, canEdit, onDelete, onEdit, deletingId, filtered = false, carousel = false }) {
   const trackRef = useRef(null);
 
   function scrollCards(direction) {
@@ -146,6 +170,11 @@ function MenuGroup({ title, items, loading, type, canDelete, canEdit, onDelete, 
         ) : (
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{cards}</div>
         )
+      ) : filtered ? (
+        <div className="rounded-2xl border border-dashed border-forest/20 bg-white/70 px-6 py-10 text-center">
+          <p className="mb-2 font-display text-xl text-forest">No matches</p>
+          <p className="mb-0 text-sm text-ink/55">Nothing matches your search. Try another name or clear the filters.</p>
+        </div>
       ) : (
         <div className="rounded-2xl border border-dashed border-forest/20 bg-white/70 px-6 py-10 text-center">
           <p className="mb-2 font-display text-xl text-forest">A place for something delicious</p>
@@ -170,13 +199,13 @@ function FormField({ label, name, type = 'text', min, step, required = true, ...
   );
 }
 
-function FormSelect({ label, name, options, value, ...props }) {
+function FormSelect({ label, name, options, value, allowEmpty = true, ...props }) {
   const commonClass = 'mt-2 w-full rounded-xl border border-forest/15 bg-cream/60 px-4 py-3 text-sm text-ink outline-none transition focus:border-forest focus:ring-4 focus:ring-forest/10';
   return (
     <label className="block text-sm font-semibold text-forest">
       {label}
-      <select className={commonClass} name={name} defaultValue={value || ''} {...props}>
-        <option value="">Not specified</option>
+      <select className={commonClass} name={name} defaultValue={value || (allowEmpty ? '' : options[0][0])} {...props}>
+        {allowEmpty && <option value="">Not specified</option>}
         {options.map(([optionValue, optionLabel]) => (
           <option key={optionValue} value={optionValue}>{optionLabel}</option>
         ))}
@@ -224,6 +253,16 @@ function ProfileFields({ user }) {
         ]}
       />
       <FormField label="Daily calorie goal (kcal)" name="dailyKcalGoal" type="number" min="500" max="10000" step="1" required={false} defaultValue={user?.dailyKcalGoal ?? ''} />
+      <FormSelect
+        label="Diet"
+        name="diet"
+        value={user?.diet}
+        allowEmpty={false}
+        options={[
+          ['standard', 'Standard'],
+          ['vegetarian', 'Vegetarian']
+        ]}
+      />
     </fieldset>
   );
 }
@@ -648,7 +687,81 @@ function MealPlanCard({ meal }) {
   );
 }
 
-function PantryRow({ entry, onUpdate, onRemove }) {
+const nutrientLabels = {
+  A: 'Vitamin A', B1: 'Vitamin B1', B2: 'Vitamin B2', PP: 'Vitamin PP (niacin)', C: 'Vitamin C',
+  Ca: 'Calcium', P: 'Phosphorus', Fe: 'Iron'
+};
+
+function AnalysisBar({ label, value, percent, color = 'bg-forest' }) {
+  return (
+    <div>
+      <div className="mb-1 flex justify-between gap-3 text-sm">
+        <span className="font-semibold text-forest">{label}</span>
+        <span className="text-ink/60">{value}</span>
+      </div>
+      <div className="h-2.5 overflow-hidden rounded-full bg-cream" role="presentation">
+        <div className={`h-full rounded-full ${color}`} style={{ width: `${Math.min(Math.max(percent, 0), 100)}%` }} />
+      </div>
+    </div>
+  );
+}
+
+function PartialNote({ show, what }) {
+  if (!show) return null;
+  return <p className="mb-0 mt-3 text-xs text-ink/50">Partial data: some products have no {what} data and are not counted.</p>;
+}
+
+function NutrientBars({ title, items, partial, what }) {
+  return (
+    <div>
+      <h3 className="mb-4 text-xs font-bold uppercase tracking-wider text-ink/45">{title}</h3>
+      {items.length ? (
+        <div className="grid gap-3">
+          {items.map((item) => (
+            <AnalysisBar
+              key={item.key}
+              label={nutrientLabels[item.key] || item.key}
+              value={`${item.mg} mg · ${item.percent}% of ${item.normMg} mg`}
+              percent={item.percent}
+              color={item.percent >= 100 ? 'bg-forest' : 'bg-terracotta'}
+            />
+          ))}
+        </div>
+      ) : <p className="mb-0 text-sm text-ink/60">No {what} data for these products.</p>}
+      <PartialNote show={partial && items.length > 0} what={what} />
+    </div>
+  );
+}
+
+function PlanAnalysis({ analysis }) {
+  const { macros } = analysis;
+  return (
+    <section className="rounded-3xl border border-forest/10 bg-white p-7 shadow-sm">
+      <h2 className="mb-6 font-display text-2xl text-forest">Analysis</h2>
+      <div className="grid gap-8 md:grid-cols-2">
+        <div>
+          <h3 className="mb-4 text-xs font-bold uppercase tracking-wider text-ink/45">Macronutrients (share of calories)</h3>
+          <div className="grid gap-3">
+            <AnalysisBar label="Protein" value={`${macros.protein.grams} g · ${macros.protein.percent}%`} percent={macros.protein.percent} color="bg-forest" />
+            <AnalysisBar label="Fat" value={`${macros.fat.grams} g · ${macros.fat.percent}%`} percent={macros.fat.percent} color="bg-terracotta" />
+            <AnalysisBar label="Carbohydrates" value={`${macros.carbohydrates.grams} g · ${macros.carbohydrates.percent}%`} percent={macros.carbohydrates.percent} color="bg-yellow-400" />
+          </div>
+        </div>
+        <div>
+          <h3 className="mb-4 text-xs font-bold uppercase tracking-wider text-ink/45">Estimated cost for the day</h3>
+          {analysis.costEur !== null ? (
+            <p className="mb-0 text-3xl font-semibold text-forest">€{analysis.costEur.toFixed(2)}</p>
+          ) : <p className="mb-0 text-sm text-ink/60">No price data for these products.</p>}
+          <PartialNote show={analysis.costPartial && analysis.costEur !== null} what="price" />
+        </div>
+        <NutrientBars title="Vitamins (% of daily norm)" items={analysis.vitamins} partial={analysis.vitaminsPartial} what="vitamin" />
+        <NutrientBars title="Minerals (% of daily norm)" items={analysis.minerals} partial={analysis.mineralsPartial} what="mineral" />
+      </div>
+    </section>
+  );
+}
+
+function PantryRow({ entry, onUpdate, onRemove, excluded = false }) {
   const startUnit = entry.grams >= 1000 ? 'kg' : 'g';
   const [unit, setUnit] = useState(startUnit);
   const [amount, setAmount] = useState(String(startUnit === 'kg' ? entry.grams / 1000 : entry.grams));
@@ -666,6 +779,9 @@ function PantryRow({ entry, onUpdate, onRemove }) {
       <span className="font-semibold text-forest">
         {entry.name}
         <span className="ml-2 font-normal text-ink/50">{entry.kcal_100g} kcal / 100 g{entry.ownValues ? ' · your values' : ''}</span>
+        {excluded && (
+          <span className="mt-1 block text-xs font-normal text-terracotta-dark">Not vegetarian, so it will not be used in your meal plans.</span>
+        )}
       </span>
       <span className="flex items-center gap-2 text-ink/60">
         <input aria-label={`Amount of ${entry.name}`} className="w-24 rounded-lg border border-forest/15 bg-white px-2 py-1.5 text-right text-sm text-ink" type="number" min="0" step="any" value={amount} onChange={(event) => setAmount(event.target.value)} />
@@ -809,7 +925,8 @@ function MealPlannerPage({ user }) {
         {pantry.length ? (
           <ul className="mb-0 grid gap-2">
             {pantry.map((entry) => (
-              <PantryRow key={`${entry.foodItemId}-${entry.grams}`} entry={entry} onUpdate={updatePantryAmount} onRemove={removeFromPantry} />
+              <PantryRow key={`${entry.foodItemId}-${entry.grams}`} entry={entry} onUpdate={updatePantryAmount} onRemove={removeFromPantry}
+                excluded={user.diet === 'vegetarian' && entry.vegetarian === false} />
             ))}
           </ul>
         ) : <p className="mb-0 text-sm text-ink/60">Add the products you have at home, with the nutrition values from the package.</p>}
@@ -846,7 +963,9 @@ function MealPlannerPage({ user }) {
       {plan && (
         <section className="grid gap-5">
           <div className="flex flex-wrap items-end justify-between gap-3 border-b border-forest/15 pb-4">
-            <h2 className="mb-0 font-display text-3xl text-forest">{plan.mode === 'plan' ? 'Your meal plan for the day' : 'Recipes you can make'}</h2>
+            <h2 className="mb-0 font-display text-3xl text-forest">
+              {plan.mode === 'plan' ? 'Your meal plan for the day' : plan.incomplete ? 'Part of your meal plan' : 'Recipes you can make'}
+            </h2>
             <div className="flex items-center gap-4">
               <p className="mb-0 text-sm font-semibold text-ink/60">{plan.totalKcal} / {plan.target?.dailyKcal} kcal · {plan.totalProtein} g protein</p>
               <button type="button" onClick={() => setPlan(null)} className="rounded-xl border border-forest/15 px-4 py-2 text-sm font-bold text-forest transition hover:bg-cream">
@@ -854,11 +973,22 @@ function MealPlannerPage({ user }) {
               </button>
             </div>
           </div>
-          {plan.mode !== 'plan' && <p className="mb-0 text-sm text-ink/60">Your products are not enough for a full day, so here are recipes you can make now.</p>}
+          {plan.incomplete ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-terracotta/20 bg-terracotta/5 px-5 py-4 text-sm text-terracotta-dark">
+              <span>You have enough products for a full day, but the AI could not fill every meal this time.</span>
+              {!planSaved && (
+                <button type="button" onClick={generatePlan} disabled={generating}
+                  className="rounded-lg bg-terracotta px-4 py-2 text-xs font-bold text-white transition hover:bg-terracotta-dark disabled:opacity-60">
+                  {generating ? 'Generating…' : 'Try again'}
+                </button>
+              )}
+            </div>
+          ) : plan.mode !== 'plan' && <p className="mb-0 text-sm text-ink/60">Your products are not enough for a full day, so here are recipes you can make now.</p>}
           <div className="grid gap-5 md:grid-cols-2">
             {(plan.meals || []).map((meal, index) => <MealPlanCard key={`${meal.type}-${index}`} meal={meal} />)}
           </div>
           {plan.note && <p className="mb-0 text-sm italic text-ink/60">{plan.note}</p>}
+          {plan.analysis && <PlanAnalysis analysis={plan.analysis} />}
           <button type="button" onClick={savePlan} disabled={saving || planSaved}
             className="justify-self-start rounded-xl bg-forest px-5 py-3 text-sm font-bold text-white transition hover:bg-forest-light disabled:opacity-60">
             {planSaved ? 'Saved' : saving ? 'Saving…' : 'Save this plan'}
@@ -881,14 +1011,30 @@ function App() {
   const [user, setUser] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [pathname, setPathname] = useState(window.location.pathname);
+  const [search, setSearch] = useState('');
+  const [vegetarianOnly, setVegetarianOnly] = useState(false);
+  const menuFilters = useRef({ q: '', vegetarian: false });
+  const menuRequest = useRef(0);
+  const filtered = search.trim() !== '' || vegetarianOnly;
+
+  function menuUrl(base) {
+    const params = new URLSearchParams(base);
+    const { q, vegetarian } = menuFilters.current;
+    if (q) params.set('q', q);
+    if (vegetarian) params.set('vegetarian', 'true');
+    return `/api/food-items?${params}`;
+  }
 
   async function loadMenuItems() {
     setMenuError('');
+    // Ja filtrs mainās, kamēr iepriekšējais pieprasījums vēl nav beidzies, vecā atbilde tiek ignorēta
+    const requestId = ++menuRequest.current;
     try {
       const [recipesResponse, foodItemsResponse] = await Promise.all([
-        fetch('/api/food-items?type=recipe&sort=popular&limit=6'),
-        fetch('/api/food-items?type=food-item&limit=50')
+        fetch(menuUrl('type=recipe&sort=popular&limit=6')),
+        fetch(menuUrl('type=food-item&limit=50'))
       ]);
+      if (requestId !== menuRequest.current) return;
       const [recipesResult, foodItemsResult] = await Promise.all([
         recipesResponse.json(),
         foodItemsResponse.json()
@@ -901,6 +1047,7 @@ function App() {
         foodItems: foodItemsResult.items
       });
     } catch (error) {
+      if (requestId !== menuRequest.current) return;
       setMenuError(`${error.message || 'Unable to load menu items.'} Saved items will appear when the database is available.`);
     } finally {
       setLoading(false);
@@ -943,6 +1090,17 @@ function App() {
   useEffect(() => {
     if (pathname === '/') loadMenuItems();
   }, [pathname]);
+
+  // Meklēšana tiek palaista ar nelielu aizturi, lai nesūtītu pieprasījumu pēc katra burta
+  useEffect(() => {
+    const q = search.trim();
+    if (q === menuFilters.current.q && vegetarianOnly === menuFilters.current.vegetarian) return undefined;
+    const timer = setTimeout(() => {
+      menuFilters.current = { q, vegetarian: vegetarianOnly };
+      if (pathname === '/') loadMenuItems();
+    }, q === menuFilters.current.q ? 0 : 300);
+    return () => clearTimeout(timer);
+  }, [search, vegetarianOnly]);
 
   const isEditor = user?.role === 'Admin' || user?.role === 'Nutritionist';
   const addButtonLabel = !user || user.role === 'User' ? 'Add product' : user.role === 'Admin' ? 'Add food item' : 'Add to menu';
@@ -1045,9 +1203,31 @@ function App() {
                 {menuError}
               </p>
             )}
+            <div className="mb-12 flex flex-wrap items-center gap-4">
+              <label className="min-w-0 flex-1 basis-64">
+                <span className="sr-only">Search recipes and food items</span>
+                <input
+                  type="search"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  maxLength={50}
+                  placeholder="Search recipes and food items…"
+                  className="w-full rounded-xl border border-forest/15 bg-white px-4 py-3 text-sm text-ink outline-none transition placeholder:text-ink/40 focus:border-forest focus:ring-4 focus:ring-forest/10"
+                />
+              </label>
+              <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-forest">
+                <input
+                  type="checkbox"
+                  checked={vegetarianOnly}
+                  onChange={(event) => setVegetarianOnly(event.target.checked)}
+                  className="size-4 accent-forest"
+                />
+                Vegetarian only
+              </label>
+            </div>
             <div className="grid gap-14">
-              <MenuGroup title="Popular recipes" items={items.recipes} loading={loading} type="recipe" canDelete={isEditor} canEdit={isEditor} onDelete={deleteMenuItem} onEdit={openEditDialog} deletingId={deletingId} carousel />
-              <MenuGroup title="Food items" items={items.foodItems} loading={loading} type="food" canDelete={isEditor} canEdit={isEditor} onDelete={deleteMenuItem} onEdit={openEditDialog} deletingId={deletingId} carousel />
+              <MenuGroup title="Popular recipes" items={items.recipes} loading={loading} type="recipe" canDelete={isEditor} canEdit={isEditor} onDelete={deleteMenuItem} onEdit={openEditDialog} deletingId={deletingId} filtered={filtered} carousel />
+              <MenuGroup title="Food items" items={items.foodItems} loading={loading} type="food" canDelete={isEditor} canEdit={isEditor} onDelete={deleteMenuItem} onEdit={openEditDialog} deletingId={deletingId} filtered={filtered} carousel />
             </div>
           </div>
         </section>

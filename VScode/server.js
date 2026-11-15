@@ -2,6 +2,7 @@ require('dotenv').config();
 
 const crypto = require('crypto');
 const express = require('express');
+const fs = require('fs');
 const mongoose = require('mongoose');
 const path = require('path');
 const { promisify } = require('util');
@@ -25,6 +26,7 @@ const userSchema = new mongoose.Schema({
   activityLevel: { type: String, enum: ['sedentary', 'lightly-active', 'moderately-active', 'very-active', 'extra-active'] },
   goal: { type: String, enum: ['lose', 'gain', 'maintain'] },
   dailyKcalGoal: { type: Number, min: 500, max: 10000, validate: (value) => value == null || Number.isInteger(value) },
+  diet: { type: String, enum: ['standard', 'vegetarian'], default: 'standard' },
   passwordSalt: { type: String, required: true, select: false },
   passwordHash: { type: String, required: true, select: false },
   role: { type: String, enum: ['Admin', 'Nutritionist', 'User'], default: 'User', required: true }
@@ -114,6 +116,11 @@ const foodItemSchema = new mongoose.Schema({
     ref: 'User',
     select: false
   },
+  // Receptes sastāvdaļu produktu id (no saglabātās ēdienkartes); vajadzīgs veģetāro recepšu filtram
+  ingredientIds: {
+    type: [String],
+    default: undefined
+  },
   source: {
     type: String,
     enum: ['user', 'ai'],
@@ -127,6 +134,28 @@ const foodItemSchema = new mongoose.Schema({
   createdBy: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User'
+  },
+  // Neobligātie produkta lauki no seed/products.json
+  category: {
+    type: String,
+    trim: true,
+    maxlength: 50
+  },
+  vegetarian: Boolean,
+  // Vitamīni un minerālvielas mg uz 100 g, piem. { A: 0, B1: 0.6, C: 0 } un { Ca: 75, P: 327, Fe: 4.3 }
+  vitamins: {
+    type: Map,
+    of: Number,
+    default: undefined
+  },
+  minerals: {
+    type: Map,
+    of: Number,
+    default: undefined
+  },
+  price_eur_per_kg: {
+    type: Number,
+    min: 0
   }
 }, { timestamps: true });
 
@@ -159,7 +188,8 @@ function publicUser(user) {
     weight: user.weight,
     activityLevel: user.activityLevel,
     goal: user.goal,
-    dailyKcalGoal: user.dailyKcalGoal
+    dailyKcalGoal: user.dailyKcalGoal,
+    diet: user.diet || 'standard'
   };
 }
 
@@ -172,7 +202,8 @@ const numericProfileFields = {
 const enumProfileFields = {
   sex: ['female', 'male'],
   activityLevel: ['sedentary', 'lightly-active', 'moderately-active', 'very-active', 'extra-active'],
-  goal: ['lose', 'gain', 'maintain']
+  goal: ['lose', 'gain', 'maintain'],
+  diet: ['standard', 'vegetarian']
 };
 
 function parseProfileFields(input) {
@@ -204,7 +235,15 @@ function parseProfileFields(input) {
     }
     values[field] = value;
   }
+  // Diētai nav "nav norādīts" vērtības: tukša nozīmē standarta
+  if (values.diet === null) values.diet = 'standard';
   return { error: null, values };
+}
+
+async function hashPassword(password) {
+  const passwordSalt = crypto.randomBytes(16).toString('hex');
+  const passwordHash = (await scrypt(password, passwordSalt, 64)).toString('hex');
+  return { passwordSalt, passwordHash };
 }
 
 async function createSession(user, response) {
@@ -226,7 +265,7 @@ async function requireUser(request, response, next) {
   try {
     const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
     const session = await Session.findOne({ tokenHash, expiresAt: { $gt: new Date() } })
-      .populate('user', 'email username role age sex height weight activityLevel goal dailyKcalGoal');
+      .populate('user', 'email username role age sex height weight activityLevel goal dailyKcalGoal diet');
     if (!session?.user) return response.status(401).json({ error: 'Your session has expired. Please log in again.' });
     request.user = session.user;
     request.session = session;
@@ -252,15 +291,12 @@ app.post('/api/auth/register', async (request, response) => {
   }
 
   try {
-    const passwordSalt = crypto.randomBytes(16).toString('hex');
-    const passwordHash = (await scrypt(password, passwordSalt, 64)).toString('hex');
     const user = await User.create({
       email: normalizedEmail,
       username: username.trim(),
       usernameKey: username.trim().toLowerCase(),
       ...profile.values,
-      passwordSalt,
-      passwordHash,
+      ...(await hashPassword(password)),
       role: 'User'
     });
     await createSession(user, response);
@@ -349,10 +385,34 @@ app.get('/api/food-items', async (request, response) => {
   try {
     const limit = Math.min(Math.max(Number.parseInt(request.query.limit, 10) || 3, 1), 50);
     const sort = request.query.sort === 'popular' ? { saves: -1, createdAt: -1 } : { createdAt: -1 };
-    const [items, total] = await Promise.all([
-      FoodItem.find({ type }).sort(sort).limit(limit).lean(),
-      FoodItem.countDocuments({ type })
-    ]);
+    const filter = { type };
+    const query = String(request.query.q || '').trim().slice(0, 50);
+    if (query) filter.name = { $regex: escapeRegex(query), $options: 'i' };
+    const vegetarianOnly = request.query.vegetarian === 'true';
+
+    let items;
+    let total;
+    if (vegetarianOnly && type === 'recipe') {
+      // Recepte ir veģetāra, ja tai ir zināmas sastāvdaļas un visas ir produkti ar vegetarian: true
+      const [result] = await FoodItem.aggregate([
+        { $match: { ...filter, 'ingredientIds.0': { $exists: true } } },
+        { $lookup: { from: FoodItem.collection.name, localField: 'ingredientIds', foreignField: 'id', as: 'ingredientProducts' } },
+        { $match: { $expr: { $and: [
+          { $eq: [{ $size: '$ingredientProducts' }, { $size: '$ingredientIds' }] },
+          { $allElementsTrue: [{ $map: { input: '$ingredientProducts', in: { $eq: ['$$this.vegetarian', true] } } }] }
+        ] } } },
+        { $facet: { items: [{ $sort: sort }, { $limit: limit }], total: [{ $count: 'count' }] } }
+      ]);
+      items = result.items;
+      total = result.total[0]?.count || 0;
+    } else {
+      // Produkti bez vegetarian lauka ir nezināmi, tāpēc filtrā netiek rādīti
+      if (vegetarianOnly) filter.vegetarian = true;
+      [items, total] = await Promise.all([
+        FoodItem.find(filter).sort(sort).limit(limit).lean(),
+        FoodItem.countDocuments(filter)
+      ]);
+    }
     const results = items.map((item) => {
       const savedItem = {
         id: item.id,
@@ -593,7 +653,10 @@ async function loadPantry(userId) {
         protein_100g: entry.protein_100g ?? item.protein_100g,
         fat_100g: entry.fat_100g ?? item.fat_100g,
         carbohydrates_100g: entry.carbohydrates_100g ?? item.carbohydrates_100g,
-        ownValues: entry.kcal_100g !== undefined && entry.kcal_100g !== null
+        ownValues: entry.kcal_100g !== undefined && entry.kcal_100g !== null,
+        // true / false no produktu datubāzes; lietotāju pievienotajiem produktiem var nebūt zināms
+        ...(typeof item.vegetarian === 'boolean' ? { vegetarian: item.vegetarian } : {}),
+        ...(item.category ? { category: item.category } : {})
       };
     });
 }
@@ -682,17 +745,19 @@ app.delete('/api/pantry/:foodItemId', requireUser, asyncRoute(async (request, re
 const mealTypes = ['breakfast', 'lunch', 'dinner', 'snack'];
 const lastGenerationByUser = new Map();
 
-function buildMealPlanPrompt(target, pantry) {
+function buildMealPlanPrompt(target, pantry, vegetarian = false) {
   const products = pantry.map((p) => ({
-    id: p.foodItemId, name: p.name, availableGrams: p.grams,
+    id: p.foodItemId, name: p.name,
+    ...(p.category ? { category: p.category } : {}),
+    availableGrams: p.grams,
     kcal_100g: p.kcal_100g, protein_100g: p.protein_100g
   }));
   return `Tu esi uztura plānotājs. Izveido vienas dienas ēdienkarti latviešu valodā.
-Lietotāja mērķis: ${target.goal} (lose = zaudēt svaru, maintain = noturēt, gain = pieņemties).
+Lietotāja mērķis: ${target.goal} (lose = zaudēt svaru, maintain = noturēt, gain = pieņemties).${vegetarian ? '\nLietotājs ir veģetārietis: neizmanto un nemini gaļu, zivis un citus dzīvnieku gaļas produktus.' : ''}
 Dienas kaloriju mērķis: ${target.dailyKcal} kcal, olbaltumvielas: ~${target.proteinGrams} g.
 Ēdienreižu mērķi (kcal): ${JSON.stringify(target.meals)}.
 
-Pieejamie produkti (izmanto TIKAI tos, pēc "id", un kopā ne vairāk par availableGrams katram):
+Pieejamie produkti (izmanto TIKAI tos, pēc "id", un kopā ne vairāk par availableGrams katram; "category", ja norādīta, palīdz izvēlēties, kurai ēdienreizei produkts der):
 ${JSON.stringify(products)}
 
 Noteikumi:
@@ -729,7 +794,10 @@ const aiProviders = [
     name: 'Groq',
     key: () => process.env.GROQ_API_KEY,
     url: 'https://api.groq.com/openai/v1/chat/completions',
-    model: () => process.env.GROQ_MODEL || 'openai/gpt-oss-120b'
+    model: () => process.env.GROQ_MODEL || 'openai/gpt-oss-120b',
+    // gpt-oss ar noklusējuma spriešanu iztērē visus atbildes tokenus domāšanai un atgriež nogrieztu
+    // vai tukšu atbildi (json_validate_failed); ar "low" atbilde ir pilna un ātra
+    options: (model) => (model.includes('gpt-oss') ? { reasoning_effort: 'low', max_completion_tokens: 6000 } : {})
   }
 ];
 
@@ -737,14 +805,16 @@ async function callProvider(provider, prompt) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 45000);
   try {
+    const model = provider.model();
     const result = await fetch(provider.url, {
       method: 'POST',
       signal: controller.signal,
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${provider.key()}` },
       body: JSON.stringify({
-        model: provider.model(),
+        model,
         messages: [{ role: 'user', content: prompt }],
-        response_format: { type: 'json_object' }
+        response_format: { type: 'json_object' },
+        ...(provider.options ? provider.options(model) : {})
       })
     });
     if (!result.ok) {
@@ -755,6 +825,13 @@ async function callProvider(provider, prompt) {
       throw error;
     }
     const data = await result.json();
+    // Nogriezta atbilde var būt derīgs JSON ar trūkstošām ēdienreizēm, tāpēc to neizmanto
+    if (data.choices?.[0]?.finish_reason === 'length') {
+      console.error(`${provider.name} atbilde nogriezta (sasniegts tokenu limits)`);
+      const error = new Error(`${provider.name} atbilde bija nepilna.`);
+      error.status = 502;
+      throw error;
+    }
     const text = data.choices?.[0]?.message?.content || '';
     return JSON.parse(text.replace(/```json|```/g, '').trim());
   } finally {
@@ -797,11 +874,16 @@ function normalizeText(text) {
   return String(text || '').toLowerCase().trim();
 }
 
-function productStem(name) {
-  const longest = normalizeText(name).split(/\s+/).sort((a, b) => b.length - a.length)[0] || '';
-  if (longest.length >= 6) return longest.slice(0, -2);
-  if (longest.length === 5) return longest.slice(0, -1);
-  return '';
+function wordStem(word) {
+  if (word.length >= 6) return word.slice(0, -2);
+  if (word.length === 5) return word.slice(0, -1);
+  return word;
+}
+
+// Vai produkts minēts tekstā: jāatrod visu nosaukuma vārdu saknes (citādi "Vistas ola" sakristu ar "Vistas fileja")
+function mentionsProduct(text, name) {
+  const words = normalizeText(name).replace(/\(.*?\)/g, ' ').split(/[^\p{L}]+/u).filter((word) => word.length >= 3);
+  return words.length > 0 && words.every((word) => text.includes(wordStem(word)));
 }
 
 const mealTypeAliases = {
@@ -815,7 +897,7 @@ function normalizeMealType(type) {
   return mealTypeAliases[normalizeText(type)] || '';
 }
 
-function validateMealPlan(raw, pantry, target) {
+function validateMealPlan(raw, pantry, target, { vegetarian = false } = {}) {
   const byId = new Map(pantry.map((p) => [p.foodItemId, p]));
   const byName = new Map(pantry.map((p) => [normalizeText(p.name), p]));
   const used = new Map();
@@ -833,6 +915,9 @@ function validateMealPlan(raw, pantry, target) {
       const product = byId.get(String(item?.id)) || byName.get(normalizeText(item?.name));
       const grams = Math.round(Number(item?.grams));
       if (!product) return { ok: false, error: 'MI izmantoja produktu, kura nav sarakstā.' };
+      if (vegetarian && product.vegetarian === false) {
+        return { ok: false, error: `MI izmantoja produktu "${product.name}", kas nav veģetārs.` };
+      }
       if (!Number.isFinite(grams) || grams <= 0) continue;
       used.set(product.foodItemId, (used.get(product.foodItemId) || 0) + grams);
       ingredients.push({
@@ -852,7 +937,7 @@ function validateMealPlan(raw, pantry, target) {
 
     const mealText = normalizeText([name, ...steps].join(' '));
     const listed = new Set(ingredients.map((i) => i.foodItemId));
-    const missing = pantry.find((p) => !listed.has(p.foodItemId) && productStem(p.name) && mealText.includes(productStem(p.name)));
+    const missing = pantry.find((p) => !listed.has(p.foodItemId) && mentionsProduct(mealText, p.name));
     if (missing) warnings.push(`"${missing.name}" minēts receptē "${name}", bet nav sastāvdaļās.`);
 
     meals.push({
@@ -906,10 +991,17 @@ app.post('/api/meal-plan/generate', requireUser, asyncRoute(async (request, resp
     return response.status(400).json({ error: 'Vispirms pievieno produktus sarakstam "Mani produkti".' });
   }
 
-  const availableKcal = pantry.reduce((sum, p) => sum + p.kcal_100g * p.grams / 100, 0);
+  // Veģetārai diētai MI nesaņem produktus, kas noteikti nav veģetāri (vegetarian: false)
+  const vegetarian = request.user.diet === 'vegetarian';
+  const usablePantry = vegetarian ? pantry.filter((p) => p.vegetarian !== false) : pantry;
+  if (!usablePantry.length) {
+    return response.status(400).json({ error: 'Sarakstā nav neviena veģetāra produkta. Pievieno produktus vai maini diētu profilā.' });
+  }
+
+  const availableKcal = usablePantry.reduce((sum, p) => sum + p.kcal_100g * p.grams / 100, 0);
   const enoughForFullDay = availableKcal >= target.dailyKcal * 0.9;
 
-  const prompt = buildMealPlanPrompt(target, pantry);
+  const prompt = buildMealPlanPrompt(target, usablePantry, vegetarian);
   let lastError = 'Neizdevās izveidot ēdienkarti.';
   let bestPlan = null;
   for (let attempt = 1; attempt <= 3; attempt += 1) {
@@ -918,7 +1010,7 @@ app.post('/api/meal-plan/generate', requireUser, asyncRoute(async (request, resp
         : `${prompt}\n\nTava iepriekšējā atbilde bija nederīga: ${lastError} Izlabo to.`;
       const raw = await askGemini(attemptPrompt);
       console.log(`MI atbilde (${attempt}. mēģinājums): ${(raw?.meals || []).length} ēdienreizes`, (raw?.meals || []).map((m) => m?.type));
-      const checked = validateMealPlan(raw, pantry, target);
+      const checked = validateMealPlan(raw, pantry, target, { vegetarian });
       if (!checked.ok) {
         lastError = checked.error;
         continue;
@@ -927,7 +1019,7 @@ app.post('/api/meal-plan/generate', requireUser, asyncRoute(async (request, resp
       if (checked.plan.mode !== 'plan' && enoughForFullDay) {
         problems.push(`Produktu pietiek visai dienai (${Math.round(availableKcal)} kcal), tāpēc aizpildi visas 4 ēdienreizes.`);
       }
-      if (!problems.length) return response.json(checked.plan);
+      if (!problems.length) return response.json(await withAnalysis(checked.plan));
       if (!bestPlan || problems.length <= bestPlan.problems.length) bestPlan = { ...checked.plan, problems };
       lastError = problems.join(' ');
     } catch (error) {
@@ -935,13 +1027,21 @@ app.post('/api/meal-plan/generate', requireUser, asyncRoute(async (request, resp
         await new Promise((resolve) => setTimeout(resolve, 3000));
         continue;
       }
-      if (error.status) return response.status(error.status).json({ error: error.message });
+      if (error.status) {
+        // Ja kāds iepriekšējais mēģinājums jau deva ēdienkarti, atgriež to, nevis kļūdu
+        if (bestPlan) break;
+        return response.status(error.status).json({ error: error.message });
+      }
       lastError = 'MI atbilde nebija derīga.';
     }
   }
   if (bestPlan) {
     const { problems, ...plan } = bestPlan;
-    return response.json({ ...plan, note: `Piezīme: ${problems.join(' ')} ${plan.note}`.trim() });
+    // Problēmas ir instrukcijas MI, nevis lietotājam, tāpēc tās tikai ieraksta logā
+    console.warn(`Atgriezta ēdienkarte ar problēmām: ${problems.join(' ')}`);
+    // Produktu pietiek visai dienai, bet MI neaizpildīja visas ēdienreizes
+    const incomplete = enoughForFullDay && plan.mode !== 'plan';
+    return response.json(await withAnalysis({ ...plan, ...(incomplete ? { incomplete: true } : {}) }));
   }
   return response.status(422).json({ error: lastError + ' Mēģini vēlreiz.' });
 }));
@@ -951,6 +1051,126 @@ const mealPlanSchema = new mongoose.Schema({
   plan: { type: mongoose.Schema.Types.Mixed, required: true }
 }, { timestamps: true });
 const MealPlan = mongoose.model('MealPlan', mealPlanSchema);
+
+// Dienas normas vitamīniem un minerālvielām (mg) no seed/products.json; nolasa vienreiz
+let dailyNormsCache;
+function dailyNorms() {
+  if (dailyNormsCache !== undefined) return dailyNormsCache;
+  try {
+    const seed = JSON.parse(fs.readFileSync(path.join(__dirname, 'seed', 'products.json'), 'utf8'));
+    dailyNormsCache = seed.dailyNorms || null;
+  } catch (error) {
+    console.warn(`Dienas normas nav nolasāmas: ${error.message}`);
+    dailyNormsCache = null;
+  }
+  return dailyNormsCache;
+}
+
+// Summē vitamīnus vai minerālvielas no produktiem, kuriem dati ir zināmi, un izsaka % no dienas normas
+function nutrientShares(ingredients, productsById, field, norms) {
+  let partial = false;
+  const totals = {};
+  for (const ingredient of ingredients) {
+    const values = productsById.get(ingredient.foodItemId)?.[field];
+    if (!values) {
+      partial = true;
+      continue;
+    }
+    for (const key of Object.keys(norms)) {
+      const value = Number(values[key]);
+      if (!Number.isFinite(value)) {
+        partial = true;
+        continue;
+      }
+      totals[key] = (totals[key] || 0) + value * ingredient.grams / 100;
+    }
+  }
+  const items = Object.entries(norms)
+    .filter(([key, norm]) => totals[key] !== undefined && norm > 0)
+    .map(([key, norm]) => ({ key, mg: round(totals[key], 2), normMg: norm, percent: Math.round(totals[key] / norm * 100) }));
+  return { items, partial };
+}
+
+// Ēdienkartes analīze no datubāzes vērtībām: makroelementi, vitamīni, minerālvielas un aptuvenās izmaksas
+async function analyzePlan(meals) {
+  const ingredients = meals.flatMap((meal) => meal.ingredients || []);
+  const products = await FoodItem.find(
+    { id: { $in: [...new Set(ingredients.map((i) => i.foodItemId))] } },
+    { id: 1, vitamins: 1, minerals: 1, price_eur_per_kg: 1 }
+  ).lean();
+  const productsById = new Map(products.map((p) => [p.id, p]));
+
+  const grams = (field) => round(ingredients.reduce((sum, i) => sum + (Number(i[field]) || 0), 0), 1);
+  const protein = grams('protein');
+  const fat = grams('fat');
+  const carbohydrates = grams('carbohydrates');
+  const macroKcal = protein * 4 + fat * 9 + carbohydrates * 4;
+  const share = (kcal) => (macroKcal > 0 ? Math.round(kcal / macroKcal * 100) : 0);
+
+  const norms = dailyNorms();
+  const vitamins = norms?.vitamins_mg ? nutrientShares(ingredients, productsById, 'vitamins', norms.vitamins_mg) : { items: [], partial: true };
+  const minerals = norms?.minerals_mg ? nutrientShares(ingredients, productsById, 'minerals', norms.minerals_mg) : { items: [], partial: true };
+
+  let cost = 0;
+  let costPartial = false;
+  let costKnown = false;
+  for (const ingredient of ingredients) {
+    const price = Number(productsById.get(ingredient.foodItemId)?.price_eur_per_kg);
+    if (!Number.isFinite(price)) {
+      costPartial = true;
+      continue;
+    }
+    cost += price * ingredient.grams / 1000;
+    costKnown = true;
+  }
+
+  return {
+    macros: {
+      protein: { grams: protein, percent: share(protein * 4) },
+      fat: { grams: fat, percent: share(fat * 9) },
+      carbohydrates: { grams: carbohydrates, percent: share(carbohydrates * 4) }
+    },
+    vitamins: vitamins.items,
+    vitaminsPartial: vitamins.partial,
+    minerals: minerals.items,
+    mineralsPartial: minerals.partial,
+    costEur: costKnown ? round(cost, 2) : null,
+    costPartial
+  };
+}
+
+// Saglabājot pieņem tikai zināmos analīzes laukus kā skaitļus
+function sanitizeAnalysis(analysis) {
+  if (!analysis || typeof analysis !== 'object') return undefined;
+  const number = (value) => (Number.isFinite(Number(value)) ? Number(value) : 0);
+  const macro = (value) => ({ grams: number(value?.grams), percent: number(value?.percent) });
+  const nutrients = (list) => (Array.isArray(list) ? list : []).slice(0, 10).map((item) => ({
+    key: String(item?.key || '').slice(0, 10), mg: number(item?.mg), normMg: number(item?.normMg), percent: number(item?.percent)
+  }));
+  return {
+    macros: {
+      protein: macro(analysis.macros?.protein),
+      fat: macro(analysis.macros?.fat),
+      carbohydrates: macro(analysis.macros?.carbohydrates)
+    },
+    vitamins: nutrients(analysis.vitamins),
+    vitaminsPartial: Boolean(analysis.vitaminsPartial),
+    minerals: nutrients(analysis.minerals),
+    mineralsPartial: Boolean(analysis.mineralsPartial),
+    costEur: analysis.costEur === null || analysis.costEur === undefined ? null : number(analysis.costEur),
+    costPartial: Boolean(analysis.costPartial)
+  };
+}
+
+// Pievieno analīzi; ja tā neizdodas, ēdienkarte tiek atgriezta bez tās
+async function withAnalysis(plan) {
+  try {
+    return { ...plan, analysis: await analyzePlan(plan.meals) };
+  } catch (error) {
+    console.error(`Ēdienkartes analīze neizdevās: ${error.message}`);
+    return plan;
+  }
+}
 
 function sanitizePlan(plan) {
   const meals = (Array.isArray(plan?.meals) ? plan.meals : []).slice(0, 10).map((meal) => ({
@@ -971,7 +1191,9 @@ function sanitizePlan(plan) {
     totalKcal: Number(plan?.totalKcal) || 0,
     totalProtein: Number(plan?.totalProtein) || 0,
     target: { dailyKcal: Number(plan?.target?.dailyKcal) || 0 },
-    note: String(plan?.note || '').slice(0, 300)
+    note: String(plan?.note || '').slice(0, 300),
+    ...(plan?.incomplete === true ? { incomplete: true } : {}),
+    ...(plan?.analysis ? { analysis: sanitizeAnalysis(plan.analysis) } : {})
   };
 }
 
@@ -998,21 +1220,53 @@ function updateRecipeSavers(name, userId, add) {
   ]);
 }
 
+// Ēdienreizes sastāvdaļu produktu id bez atkārtojumiem
+function mealIngredientIds(meal) {
+  return [...new Set((meal?.ingredients || []).map((i) => String(i?.foodItemId || '')).filter(Boolean))];
+}
+
+// Vienreiz aizpilda ingredientIds receptēm, kas izveidotas pirms šī lauka, no saglabātajām ēdienkartēm
+async function backfillRecipeIngredients() {
+  const recipes = await FoodItem.find({ type: 'recipe', source: 'ai', ingredientIds: { $exists: false } }, { id: 1, name: 1 }).lean();
+  if (!recipes.length) return;
+  const idsByName = new Map();
+  for (const doc of await MealPlan.find({}, { plan: 1 }).lean()) {
+    for (const meal of doc.plan?.meals || []) {
+      const key = String(meal.name || '').trim().toLowerCase();
+      const ids = mealIngredientIds(meal);
+      if (key && ids.length && !idsByName.has(key)) idsByName.set(key, ids);
+    }
+  }
+  let updated = 0;
+  for (const recipe of recipes) {
+    const ids = idsByName.get(recipe.name.trim().toLowerCase());
+    if (!ids) continue;
+    await FoodItem.updateOne({ id: recipe.id }, { $set: { ingredientIds: ids } });
+    updated += 1;
+  }
+  if (updated) console.log(`Receptēm aizpildītas sastāvdaļas: ${updated}`);
+}
+
 // Saglabātās ēdienkartes ēdienreizes kļūst par receptēm; popularitāte = unikālo lietotāju skaits
 async function recordPlanRecipes(plan, userId) {
   for (const meal of plan?.meals || []) {
     const name = String(meal.name || '').trim().slice(0, 100);
     const steps = (meal.steps || []).filter(Boolean);
     if (!name || !steps.length) continue;
+    const ingredientIds = mealIngredientIds(meal);
 
     if (await FoodItem.exists(recipeNameFilter(name))) {
       if (userId) await updateRecipeSavers(name, userId, true);
+      if (ingredientIds.length) {
+        await FoodItem.updateOne({ ...recipeNameFilter(name), ingredientIds: { $exists: false } }, { $set: { ingredientIds } });
+      }
       continue;
     }
 
     await FoodItem.create({
       type: 'recipe',
       name,
+      ...(ingredientIds.length ? { ingredientIds } : {}),
       description: (meal.ingredients || []).map((i) => `${i.name} ${i.grams} g`).join(', ').slice(0, 2000),
       cooking_steps: steps.map((step, index) => `${index + 1}. ${step}`).join('\n'),
       amount_portions: 1,
@@ -1048,8 +1302,193 @@ async function importSavedPlanRecipes() {
   console.log(`Recepšu popularitāte pārrēķināta no ${plans.length} saglabātām ēdienkartēm`);
 }
 
-mongoose.connection.on('connected', () => {
-  importSavedPlanRecipes().catch((error) => console.error('Recepšu imports neizdevās:', error.message));
+// Ja datubāzē nav neviena produkta, ielādē visus no seed/products.json kā pārbaudītus
+async function seedProducts() {
+  if (await FoodItem.exists({ type: 'food-item' })) return;
+
+  const seedFile = path.join(__dirname, 'seed', 'products.json');
+  if (!fs.existsSync(seedFile)) {
+    console.warn(`Produktu seed fails nav atrasts: ${seedFile}`);
+    return;
+  }
+  const { products = [] } = JSON.parse(fs.readFileSync(seedFile, 'utf8'));
+  await FoodItem.insertMany(products.map((product) => ({
+    type: 'food-item',
+    name: product.name,
+    kcal_100g: product.kcal_100g,
+    protein_100g: product.protein_100g,
+    fat_100g: product.fat_100g,
+    carbohydrates_100g: product.carbohydrates_100g,
+    category: product.category,
+    vegetarian: product.vegetarian,
+    vitamins: product.vitamins_mg_100g,
+    minerals: product.minerals_mg_100g,
+    price_eur_per_kg: product.price_eur_per_kg,
+    source: 'user',
+    verified: true
+  })));
+  console.log(`Ielādēti ${products.length} produkti no seed/products.json`);
+}
+
+const demoPassword = 'Demo12345';
+const demoPantry = [
+  ['Auzu putraimi', 500],
+  ['Rīsi', 1000],
+  ['Kartupeļi', 2000],
+  ['Burkāni', 500],
+  ['Vistas gaļa', 800],
+  ['Vistas ola', 600],
+  ['Govs piens', 1000],
+  ['Svaigi āboli', 1000]
+];
+
+// Ja nav neviena lietotāja, izveido demo kontus (Admin un User ar aizpildītu profilu un produktiem)
+async function seedUsers() {
+  if (await User.exists({})) return;
+
+  await User.create({
+    email: 'admin@qualityfood.lv',
+    username: 'admin',
+    usernameKey: 'admin',
+    ...(await hashPassword(demoPassword)),
+    role: 'Admin'
+  });
+  const demo = await User.create({
+    email: 'demo@qualityfood.lv',
+    username: 'demo',
+    usernameKey: 'demo',
+    age: 30,
+    sex: 'male',
+    height: 180,
+    weight: 80,
+    activityLevel: 'moderately-active',
+    goal: 'lose',
+    ...(await hashPassword(demoPassword)),
+    role: 'User'
+  });
+
+  const products = await FoodItem.find({ type: 'food-item', name: { $in: demoPantry.map(([name]) => name) } }).lean();
+  const idByName = new Map(products.map((product) => [product.name, product.id]));
+  const entries = demoPantry
+    .filter(([name]) => idByName.has(name))
+    .map(([name, grams]) => ({ user: demo._id, foodItemId: idByName.get(name), grams }));
+  await Pantry.insertMany(entries);
+  console.log(`Izveidoti demo konti admin@qualityfood.lv un demo@qualityfood.lv (${entries.length} produkti sarakstā)`);
+}
+
+// Demo ēdienkartes; grami ir neapstrādāta produkta svars, kalorijas aprēķina no produktu vērtībām datubāzē
+const demoMealPlans = [
+  {
+    note: 'Demo ēdienkarte: ikdienas maltītes no produktiem mājās.',
+    meals: [
+      {
+        type: 'breakfast',
+        name: 'Auzu putra ar pienu un āboliem',
+        steps: ['Uzvāri pienu, pievieno auzu pārslas un šķipsniņu sāls.', 'Vāri 5–7 minūtes, bieži maisot.', 'Pasniedz ar sagrieztu ābolu.'],
+        ingredients: [['Auzu putraimi', 80], ['Govs piens', 250], ['Svaigi āboli', 150]]
+      },
+      {
+        type: 'lunch',
+        name: 'Vistas gaļa ar griķiem un burkānu salātiem',
+        steps: ['Izvāri griķus sālītā ūdenī (1 daļa griķu, 2 daļas ūdens).', 'Vistas gaļu apcep pannā ar nedaudz eļļas, sāli un pipariem līdz gatavībai.', 'Burkānus sarīvē un sajauc ar skābo krējumu.', 'Pasniedz vistu ar griķiem un burkānu salātiem.'],
+        ingredients: [['Vistas gaļa', 220], ['Griķu putraimi', 100], ['Burkāni', 150], ['Skābs krējums', 30]]
+      },
+      {
+        type: 'dinner',
+        name: 'Omlete ar sieru, vārītiem kartupeļiem un tomātiem',
+        steps: ['Novāri kartupeļus sālītā ūdenī.', 'Sakul olas ar pienu, pievieno rīvētu sieru un cep pannā uz lēnas uguns.', 'Pasniedz ar kartupeļiem un sagrieztiem tomātiem.'],
+        ingredients: [['Kartupeļi', 300], ['Vistas ola', 150], ['Govs piens', 50], ['Čederas siers', 30], ['Tomāti', 150]]
+      },
+      {
+        type: 'snack',
+        name: 'Kefīrs ar ābolu',
+        steps: ['Ielej kefīru glāzē.', 'Pasniedz ar sagrieztu ābolu.'],
+        ingredients: [['Kefīrs', 250], ['Svaigi āboli', 120]]
+      }
+    ]
+  },
+  {
+    note: 'Demo ēdienkarte: vairāk olbaltumvielu no zivīm un biezpiena.',
+    meals: [
+      {
+        type: 'breakfast',
+        name: 'Olu kultenis ar rudzu maizi un gurķi',
+        steps: ['Olas sakul ar sāli un cep pannā uz sviesta, maisot.', 'Pasniedz ar rudzu maizi un sagrieztu gurķi.'],
+        ingredients: [['Vistas ola', 150], ['Nesālīts sviests', 10], ['Rudzu maize', 100], ['Svaigi gurķi', 100]]
+      },
+      {
+        type: 'lunch',
+        name: 'Vistas rīsi ar burkāniem un sīpoliem',
+        steps: ['Vistas gaļu sagriez gabaliņos un apcep katlā ar nedaudz eļļas.', 'Pievieno sakapātu sīpolu un rīvētus burkānus, sautē 5 minūtes.', 'Pieber noskalotus rīsus, ielej divreiz vairāk ūdens, pievieno sāli un vāri zem vāka 20 minūtes.'],
+        ingredients: [['Vistas gaļa', 220], ['Rīsi', 120], ['Burkāni', 100], ['Sīpoli', 60]]
+      },
+      {
+        type: 'dinner',
+        name: 'Cepta menca ar kartupeļu biezeni un kāpostu salātiem',
+        steps: ['Novāri kartupeļus un saspaidi biezenī ar siltu pienu un sviestu.', 'Mencu pārkaisa ar sāli un pipariem un cep pannā 3–4 minūtes no katras puses.', 'Kāpostus smalki sagriez, pievieno sāli un nedaudz eļļas.', 'Pasniedz mencu ar biezeni un salātiem.'],
+        ingredients: [['Menca', 200], ['Kartupeļi', 350], ['Govs piens', 100], ['Nesālīts sviests', 10], ['Svaigi kāposti', 150]]
+      },
+      {
+        type: 'snack',
+        name: 'Biezpiens ar mellenēm un medu',
+        steps: ['Biezpienu liek bļodiņā.', 'Pārliek mellenes un pārlej ar medu.'],
+        ingredients: [['Biezpiens (9% tauku)', 100], ['Mellenes', 80], ['Bišu medus', 10]]
+      }
+    ]
+  }
+];
+
+// Ja nav nevienas saglabātas ēdienkartes, demo lietotājam saglabā 2 ēdienkartes tāpat kā POST /api/meal-plans
+async function seedMealPlans() {
+  if (await MealPlan.exists({})) return;
+  const demo = await User.findOne({ email: 'demo@qualityfood.lv' });
+  if (!demo) return;
+  const target = calculateNutritionTarget(demo);
+  if (target.error) return;
+
+  const names = [...new Set(demoMealPlans.flatMap((plan) => plan.meals.flatMap((meal) => meal.ingredients.map(([name]) => name))))];
+  const products = await FoodItem.find({ type: 'food-item', name: { $in: names } }).lean();
+  // validateMealPlan sagaida lietotāja produktu sarakstu; demo ēdienkartēm daudzums nav ierobežots
+  const available = products.map((product) => ({
+    foodItemId: product.id, name: product.name, grams: Infinity,
+    kcal_100g: product.kcal_100g, protein_100g: product.protein_100g,
+    fat_100g: product.fat_100g, carbohydrates_100g: product.carbohydrates_100g
+  }));
+
+  let saved = 0;
+  for (const demoPlan of demoMealPlans) {
+    const raw = {
+      mode: 'plan',
+      note: demoPlan.note,
+      meals: demoPlan.meals.map((meal) => ({
+        ...meal,
+        ingredients: meal.ingredients.map(([name, grams]) => ({ name, grams }))
+      }))
+    };
+    const checked = validateMealPlan(raw, available, target);
+    if (!checked.ok) {
+      console.warn(`Demo ēdienkarte izlaista: ${checked.error}`);
+      continue;
+    }
+    const plan = sanitizePlan(await withAnalysis(checked.plan));
+    await MealPlan.create({ user: demo._id, plan });
+    await recordPlanRecipes(plan, demo._id);
+    saved += 1;
+  }
+  if (saved) console.log(`Demo lietotājam saglabātas ${saved} ēdienkartes`);
+}
+
+mongoose.connection.on('connected', async () => {
+  try {
+    await seedProducts();
+    await seedUsers();
+    await seedMealPlans();
+  } catch (error) {
+    console.error('Datubāzes sākotnējā aizpilde neizdevās:', error.message);
+  }
+  importSavedPlanRecipes()
+    .then(backfillRecipeIngredients)
+    .catch((error) => console.error('Recepšu imports neizdevās:', error.message));
 });
 
 app.post('/api/meal-plans', requireUser, asyncRoute(async (request, response) => {
