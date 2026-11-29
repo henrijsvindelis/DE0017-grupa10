@@ -19,7 +19,7 @@ Klients vēlas piereģistrēties, jo vēlas, lai tā izvēles tiktu saglabātas 
 | Nr. | Akceptēšanas kritērijs | Kā pārbaudīsim |
 | :--- | :--- | :--- |
 | 2.1 | Ievadot korektus reģistrācijas datus, lietotāja konts un izvēles saglabājas arī pēc atkārtotas pieslēgšanās | Manuāla pārbaude |
-| 2.2 | Mēģinot reģistrēties ar jau aizņemtu e-pastu vai nepareiziem datiem, tiek parādīts kļūdas ziņojums un konts netiek izveidots | Automātisks tests |
+| 2.2 | Reģistrēšana ar jau aizņemtu e-pastu vai nepareiziem datiem, tiek parādīts kļūdas ziņojums un konts netiek izveidots | Automātisks tests |
 | 2.3 | Izvēļu atjaunināšana pēc reģistrācijas saglabā jaunākās vērtības | Manuāla pārbaude |
 
 ### Lietotāja stāsts Nr. 3
