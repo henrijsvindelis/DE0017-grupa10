@@ -48,3 +48,25 @@ Klients vēlas aprēķināt cik kalorijas tiek iegūtas no vienas maltītes, jo 
 | 5.1 | Atlasot sastāvdaļas, tiek aprēķināts un parādīts kopējais kaloriju skaits | Manuāla pārbaude |
 | 5.2 | Pie zināmiem testa datiem, piem., maltīte ar 250 kcal + 150 kcal, aprēķinātais rezultāts ir 400 kcal | Automātisks tests |
 | 5.3 | Ievadot nekorektu vērtību (piem., negatīvu skaitli vai tekstu), tiek parādīts kļūdas ziņojums | Manuāla pārbaude |
+
+## 2. daļa: Funkciju pareizdarbības noteikšana un pārbaude?
+
+### 1. Kvalitātes rādītāji (ISO/IEC 25010)
+
+| ISO/IEC 25010 raksturlielums | Mērs | Mērķa vērtība | Kā mērīsim |
+|---|---|---|---|
+| Funkcionālā piemērotība (Functional suitability) | Sekmīgi izpildīto testu īpatsvars | 100% | Manuālie un automātiskie testi |
+| Veiktspējas efektivitāte (Performance efficiency) | Sistēmas atbildes laiks | ≤ 2 sekundes | Atbildes laika mērīšana |
+| Uzticamība (Reliability) | Veiksmīgi izpildīto darbību īpatsvars | ≥ 99% | Atkārtota funkciju testēšana |
+| Lietojamība (Interaction capability) | Veiksmīgi izpildīto lietotāja uzdevumu īpatsvars | ≥ 90% | Lietotāju testēšana |
+| Drošība (Security) | Nekorektu ievades datu noraidīšanas īpatsvars | 100% | Automātiskie un manuālie testi |
+
+### 2. Kvalitātes rādītāju saikne ar lietotāju stāstiem
+
+| Lietotāja stāsts | Atbilstošais kvalitātes rādītājs |
+|---|---|
+| Nr. 1 – Veģetāro opciju filtrēšana | Funkcionālā piemērotība |
+| Nr. 2 – Lietotāja reģistrācija | Drošība, uzticamība |
+| Nr. 3 – Diētas plānošana | Funkcionālā piemērotība, veiktspējas efektivitāte |
+| Nr. 4 – Diētas analīze | Funkcionālā piemērotība, veiktspējas efektivitāte |
+| Nr. 5 – Kaloriju aprēķināšana | Funkcionālā piemērotība, uzticamība |
