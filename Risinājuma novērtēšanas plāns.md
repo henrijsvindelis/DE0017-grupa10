@@ -55,15 +55,21 @@ Klients vēlas aprēķināt cik kalorijas tiek iegūtas no vienas maltītes, jo 
 
 ## 2. daļa: Funkciju pareizdarbības noteikšana un pārbaude
 
-### 1. Kvalitātes rādītāji (ISO/IEC 25010)
+### 1. Kvalitātes rādītāji (ISO/IEC 25010) Rādītājs -> Mērs -> Kriterijs
 
-| ISO/IEC 25010 raksturlielums | Mērs | Mērķa vērtība | Kā mērīsim |
-|---|---|---|---|
-| Funkcionālā piemērotība (Functional suitability) | Sekmīgi izpildīto testu īpatsvars | 100% | Manuālie un automātiskie testi |
-| Veiktspējas efektivitāte (Performance efficiency) | Sistēmas atbildes laiks | ≤ 30 sekundes | Atbildes laika mērīšana |
-| Uzticamība (Reliability) | Veiksmīgi izpildīto darbību īpatsvars | ≥ 99% | Atkārtota funkciju testēšana |
-| Lietojamība (Interaction capability) | Veiksmīgi izpildīto lietotāja uzdevumu īpatsvars | ≥ 90% | Lietotāju testēšana |
-| Drošība (Security) | Nekorektu ievades datu noraidīšanas īpatsvars | 100% | Automātiskie un manuālie testi |
+| Stāsts / Koncepts | ISO/IEC 25010 rādītājs | Mērs | Mērķa vērtība | Kritērijs | Testa ieeja / nosacījums | Sagaidāmais iznākums (Jā/Nē) | Kā pārbaudīsim |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| LietStāsts-1 (Recepte, Birka) | Funkcionālā piemērotība | Pareizi attēloto veģetāro opciju īpatsvars | 100% | 1.1 | Filtrēšanas slēdzis «Veģetārs» ieslēgts pie jauktām receptēm | Sarakstā tiek parādītas tikai receptes ar birku «Veģetārs» (Jā/Nē) | Manuāla pārbaude |
+| LietStāsts-1 (Recepte, Birka) | Funkcionālā piemērotība | Pilna saraksta atjaunošanas precizitāte | 100% | 1.2 | Filtrēšanas slēdzis «Veģetārs» izslēgts | Atkal tiek parādīts pilns pieejamo opciju saraksts (Jā/Nē) | Manuāla pārbaude |
+| LietStāsts-2 (Lietotājs, Profils) | Uzticamība | Sekmīgu reģistrācijas un datu saglabāšanas testu īpatsvars | 100% | 2.1 | Korekti reģistrācijas dati un saglabātas preferences | Konts un izvēles saglabājas arī pēc atkārtotas pieslēgšanās (Jā/Nē) | Manuāla pārbaude |
+| LietStāsts-2 (Lietotājs, Profils) | Drošība | Nekorektu reģistrācijas datu noraidīšanas īpatsvars | 100% | 2.2 | Reģistrācija ar jau aizņemtu e-pastu vai nekorektiem datiem | Parādās kļūdas ziņojums un konts netiek izveidots (Jā/Nē) | Automātisks tests |
+| LietStāsts-3 (Diētas plāns, Ēdienreize) | Funkcionālā piemērotība | Diētas plāna atbilstība lietotāja budžetam | 100% | 3.1 | Nedēļas diētas plāna sastādīšana ar budžetu 35–100 € | Plāna kopējā summa nepārsniedz norādīto budžetu (Jā/Nē) | Manuāla pārbaude |
+| LietStāsts-3 (Diētas plāns, Profils) | Funkcionālā piemērotība | Diētas plāna atbilstība kaloriju un uztura prasībām | 100% | 3.2 | Parametri: veģetārs uzturs, alerģijas, svara mērķis, kcal | Plānā iekļautās opcijas atbilst visiem norādītajiem parametriem (Jā/Nē) | Automātisks tests |
+| LietStāsts-3 (Diētas plāns, Recepte) | Funkcionālā piemērotība | Piedāvāto recepšu saderība ar plāna produktiem | 100% | 3.5 | Recepšu ģenerēšana/atlase nedēļas plāna produktiem | Visas piedāvātās receptes ir pagatavojamas no plāna produktiem (Jā/Nē) | Manuāla pārbaude |
+| LietStāsts-4 (Analīzes sesija, Diētas plāns) | Funkcionālā piemērotība | Diētas analīzes aprēķinu precizitāte | 100% | 4.2 | Divu plānu salīdzināšana ar zināmiem uzturvērtības datiem | Analīzes rādītāji sakrīt ar sagaidāmajiem aprēķiniem (Jā/Nē) | Automātisks tests |
+| LietStāsts-5 (Recepte, Receptes sastāvdaļa, Produkts) | Funkcionālā piemērotība | Kaloriju aprēķina precizitāte | 100% | 5.2 | Maltītes sastāvdaļas ar 250 kcal un 150 kcal | Aprēķinātais rezultāts ir tieši 400 kcal (Jā/Nē) | Automātisks tests |
+| LietStāsts-5 (Recepte, Produkts) | Drošība | Nekorektu ievades datu noraidīšanas īpatsvars | 100% | 5.3 | Ievadīta negatīva kaloriju vērtība vai teksts | Tiek parādīts kļūdas paziņojums (Jā/Nē) | Automātisks tests |
+| LietStāsts-3 / LietStāsts-4 (Diētas plāns, Analīzes sesija) | Veiktspējas efektivitāte | Sistēmas atbildes laiks | ≤ 30 sekundes | Papildu | Plāna ģenerēšana vai diētas analīzes pieprasījums | Sistēma atgriež rezultātu ≤ 30 sekundēs (Jā/Nē) | Atbildes laika mērīšana |
 
 ### 2. Kvalitātes rādītāju saikne ar lietotāju stāstiem
 
