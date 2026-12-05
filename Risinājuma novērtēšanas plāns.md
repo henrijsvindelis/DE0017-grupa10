@@ -2,11 +2,10 @@
 
 ## 1. daļa: Vai funkcija darbojas, kā paredzēts?
 
-Mērķis: Novērtēt, vai sistēmas galvenās funkcionalitātes (lietotāja reģistrācija, veģetāro opciju filtrēšana, izvēļu saglabāšana, diētas plānošana, analīze un maltītes kaloriju aprēķins) darbojas pareizi un atbilst lietotāja vajadzībām.
+Mērķis: Novērtēt, vai sistēmas galvenās funkcionalitātes (lietotāja reģistrācija, veģetāro opciju filtrēšana, izvēļu saglabāšana, diētas plānošana, analīze un maltītes kaloriju aprēķins) darbojas pareizi un atbilst lietotāja vajadzībām, lai klients varētu droši un bez kļūmēm izvēlēties savam budžetam un mērķiem atbilstošu uztura plānu.
 
 ### Lietotāja stāsts Nr. 1
 Klients vēlas apskatīt tikai veģetārās opcijas, jo jāmaksimizē klientu daudzveidību (Prioritāte: 2).
-Funkcionālā piemērotība → Pareizi attēloto veģetāro opciju īpatsvars (mērķis: 100%).
 
 | Nr. | Akceptēšanas kritērijs | Kā pārbaudīsim |
 | :--- | :--- | :--- |
