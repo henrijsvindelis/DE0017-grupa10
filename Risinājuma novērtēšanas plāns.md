@@ -27,9 +27,11 @@ Klients vēlas saplānot sev diētu, jo grib veselīgāku dzīves stilu (Priorit
 
 | Nr. | Akceptēšanas kritērijs | Kā pārbaudīsim |
 | :--- | :--- | :--- |
-| 3.1 | Izvēloties maltītes/parametrus un saglabājot plānu, tiek izveidots un attēlots diētas plāns | Manuāla pārbaude |
-| 3.2 | Diētas plānā iekļautās opcijas atbilst lietotāja norādītajiem parametriem | Manuāla pārbaude |
-| 3.3 | Ja diētas plāns netiek saglabāts (piem., nav atlasīta neviena maltīte), lietotājs saņem brīdinājumu | Manuāla pārbaude |
+| 3.1 | Izvēloties savu budžetu tiek sastādīts dietas plāns uz nedēļu | Manuāla pārbaude |
+| 3.2 | Diētas plānā iekļautās opcijas atbilst lietotāja norādītajiem parametriem (piem. veģitārs vai alerģijas)| Automātisks tests |
+| 3.3 | Ja diētas plāns netiek saglabāts (piem., nav norādīts budžets), lietotājs saņem brīdinājumu | Manuāla pārbaude |
+| 3.4 | Tiek norādīti produkti un to uzņemšanas daudzums lai tiktu sasniegts pietiekams vajadzīgo uzturvielu uzņēmums nedēļas laikā| Manuāla pārbaude |
+| 3.5 | Tiek piedāvātas jau gatavas receptes kuras var pagatavot no piedāvātajiem produktiem uz visu nedēļu| Manuāla pārbaude |
 
 ### Lietotāja stāsts Nr. 4
 Klients vēlas anilizēt diētu, jo vēlas izvēlēties labāko plānu sev (Prioritāte: 2).
@@ -39,6 +41,7 @@ Klients vēlas anilizēt diētu, jo vēlas izvēlēties labāko plānu sev (Prio
 | 4.1 | Pieprasot diētas analīzi, tiek parādīts kopsavilkums par izvēlēto plānu | Manuāla pārbaude |
 | 4.2 | Salīdzinot divus dažādus plānus ar zināmiem datiem, analīzes rādītāji sakrīt ar sagaidāmajiem aprēķiniem | Automātisks tests |
 | 4.3 | Ja plānā nav datu, analīzes skatā tiek parādīts atbilstošs paziņojums bez kļūdām | Manuāla pārbaude |
+| 4.4 | Analīzes izveidē tiek stingri ievērots klienta budžets un tas netiek pārkāpts pat ja trūkst noteiktu uzturvielu| Manuāla pārbaude |
 
 ### Lietotāja stāsts Nr. 5
 Klients vēlas aprēķināt cik kalorijas tiek iegūtas no vienas maltītes, jo jānovērtē maltītes alternatīvas (Prioritāte: 3).
@@ -47,7 +50,7 @@ Klients vēlas aprēķināt cik kalorijas tiek iegūtas no vienas maltītes, jo 
 | :--- | :--- | :--- |
 | 5.1 | Atlasot sastāvdaļas, tiek aprēķināts un parādīts kopējais kaloriju skaits | Manuāla pārbaude |
 | 5.2 | Pie zināmiem testa datiem, piem., maltīte ar 250 kcal + 150 kcal, aprēķinātais rezultāts ir 400 kcal | Automātisks tests |
-| 5.3 | Ievadot nekorektu vērtību (piem., negatīvu skaitli vai tekstu), tiek parādīts kļūdas ziņojums | Manuāla pārbaude |
+| 5.3 | Ievadot nekorektu vērtību (piem., negatīvu skaitli vai tekstu), tiek parādīts kļūdas ziņojums | Automātisks tests |
 
 ## 2. daļa: Funkciju pareizdarbības noteikšana un pārbaude?
 
@@ -56,7 +59,7 @@ Klients vēlas aprēķināt cik kalorijas tiek iegūtas no vienas maltītes, jo 
 | ISO/IEC 25010 raksturlielums | Mērs | Mērķa vērtība | Kā mērīsim |
 |---|---|---|---|
 | Funkcionālā piemērotība (Functional suitability) | Sekmīgi izpildīto testu īpatsvars | 100% | Manuālie un automātiskie testi |
-| Veiktspējas efektivitāte (Performance efficiency) | Sistēmas atbildes laiks | ≤ 2 sekundes | Atbildes laika mērīšana |
+| Veiktspējas efektivitāte (Performance efficiency) | Sistēmas atbildes laiks | ≤ 30 sekundes | Atbildes laika mērīšana |
 | Uzticamība (Reliability) | Veiksmīgi izpildīto darbību īpatsvars | ≥ 99% | Atkārtota funkciju testēšana |
 | Lietojamība (Interaction capability) | Veiksmīgi izpildīto lietotāja uzdevumu īpatsvars | ≥ 90% | Lietotāju testēšana |
 | Drošība (Security) | Nekorektu ievades datu noraidīšanas īpatsvars | 100% | Automātiskie un manuālie testi |
@@ -70,3 +73,85 @@ Klients vēlas aprēķināt cik kalorijas tiek iegūtas no vienas maltītes, jo 
 | Nr. 3 – Diētas plānošana | Funkcionālā piemērotība, veiktspējas efektivitāte |
 | Nr. 4 – Diētas analīze | Funkcionālā piemērotība, veiktspējas efektivitāte |
 | Nr. 5 – Kaloriju aprēķināšana | Funkcionālā piemērotība, uzticamība |
+
+### 3. Eksperimenta plāns
+
+#### 3.1. Ieejas mainīgie
+
+| Nr. | Ieejas mainīgais | Iespējamās vērtības | Saistītais lietotāja stāsts |
+|---|---|---|---|
+| 1 | Veģetārais filtrs | Ieslēgts / Izslēgts | 1 |
+| 2 | Reģistrācijas dati | Korekti / Nekorekti | 2 |
+| 3 | E-pasta adrese | Brīva / Jau reģistrēta | 2 |
+| 4 | Pieejamais klienta budžets | 35-100 eiro | 3 |
+| 5 | Klientu ikdienas kaloriju prasības | 500-10000 kcal | 3 |
+| 6 | Klientu mērķis | Zaudēts svaru /Pielikt svaru /Nemainīt svaru | 3 |
+| 7 | Diētas plāna dati | Ir dati / Nav datu | 4 |
+| 7 | Klientu BMI | 10-50 | 4 |
+| 8 | Maltītes kaloriju vērtības | Pozitīvas / Negatīvas / Nekorektas | 5 |
+| 9 | Sastāvdaļu skaits | 1 / 2 / 3 | 5 |
+
+### 3.2. Novērtēšanas mēri
+
+| Nr. | Novērtēšanas mērs | Mērķa vērtība | Saistītais kvalitātes rādītājs |
+|---|---|---|---|
+| 1 | Pareizi attēloto veģetāro opciju īpatsvars | 100% | Funkcionālā piemērotība |
+| 2 | Sekmīgu reģistrācijas un datu saglabāšanas testu īpatsvars | 100% | Uzticamība |
+| 3 | Nekorektu reģistrācijas datu noraidīšanas īpatsvars | 100% | Drošība |
+| 4 | Diētas plānu izveides atbilstība lietotāja budžetam | 100% | Funkcionālā piemērotība |
+| 5 | Diētas plāna atbilstība lietotāja kaloriju prasībām un svara mērķim | 100% | Funkcionālā piemērotība |
+| 6 | Diētas plānā norādīto produktu un uzturvielu daudzuma atbilstība noteiktajām prasībām | 100% | Funkcionālā piemērotība |
+| 7 | Piedāvāto recepšu atbilstība pieejamajiem produktiem | 100% | Veiktspējas efektivitāte |
+| 8 | Diētas analīzes aprēķinu precizitāte | 100% | Veiktspējas efektivitāte |
+| 9 | Kaloriju aprēķina precizitāte | 100% | Funkcionālā piemērotība |
+| 10 | Sistēmas atbildes laiks | ≤ 30 sekundes | Veiktspējas efektivitāte |
+| 11 | Veiksmīgi izpildīto lietotāja uzdevumu īpatsvars | ≥ 90% | Lietojamība |
+
+## 3.3. Mainīgo kombināciju tabula
+
+| Eksperiments | Veģetārais filtrs | Budžets (€) | Kaloriju prasības (kcal/dienā) | Svara mērķis | BMI | Diētas dati | Kaloriju vērtības |
+|---|---|---:|---:|---|---:|---|---|
+| E1 | Ieslēgts | 50 | 2000 | Zaudēt svaru | 25 | Ir dati | Pozitīvas |
+| E2 | Izslēgts | 70 | 2500 | Pielikt svaru | 22 | Ir dati | Pozitīvas |
+| E3 | Ieslēgts | 35 | 1800 | Zaudēt svaru | 28 | Nav datu | Pozitīvas |
+| E4 | Izslēgts | 100 | 3000 | Nemainīt svaru | 23 | Ir dati | Pozitīvas |
+| E5 | Ieslēgts | 60 | 2200 | Nemainīt svaru | 24 | Ir dati | Nekorektas |
+| E6 | Izslēgts | 45 | 1600 | Zaudēt svaru | 30 | Nav datu | Negatīvas |
+
+## 3.4. Papildu testa scenāriji
+
+| Nr. | Testa scenārijs | Sagaidāmais rezultāts | Lietotāja stāsts |
+|---|---|---|---|
+| T1 | Ievadīts budžets 35 € | Diētas plāns nepārsniedz 35 €. | 3 |
+| T2 | Ievadīts budžets 100 € | Diētas plāns nepārsniedz 100 €. | 3 |
+| T3 | Izvēlēts mērķis zaudēt svaru | Plāns atbilst izvēlētajam svara mērķim un kaloriju prasībām. | 3 |
+| T4 | Izvēlēts veģetārais uzturs | Plānā nav iekļauti produkti, kas neatbilst veģetārajam uzturam. | 3 |
+| T5 | Norādīts BMI 10 | Sistēma atpazīst, ka ievadītā vērtība ir ārpus paredzētā diapazona, un parāda brīdinājumu. | 4 |
+| T6 | Norādīts BMI 50 | Sistēma korekti apstrādā augstu BMI vērtību un parāda atbilstošu informāciju. | 4 |
+| T7 | Izvēlētas sastāvdaļas ar 250 kcal un 150 kcal | Sistēma aprēķina kopā 400 kcal. | 5 |
+| T8 | Ievadīta negatīva kaloriju vērtība | Sistēma parāda kļūdas paziņojumu. | 5 |
+| T9 | Tiek izmantota funkcjia kas ģenerē receptes ar MI | Sistēma piedāvā receptes, kuras iespējams pagatavot no pieejamajiem produktiem. | 3 |
+
+## 3.5. Eksperimenta veikšanas kārtība
+
+Eksperiments tiks veikts šādos soļos:
+
+1. Sagatavot testa datus ar dažādām budžeta, kaloriju prasību un BMI vērtībām.
+
+2. Pārbaudīt veģetārā filtra darbību, aktivizējot un deaktivizējot to.
+
+3. Pārbaudīt reģistrācijas procesu ar korektiem un nekorektiem datiem.
+
+4. Izveidot diētas plānus, izmantojot dažādus budžetus, kaloriju prasības un svara mērķus.
+
+5. Pārbaudīt, vai diētas plānā iekļautie produkti un to daudzumi nodrošina plānotās uzturvielu prasības.
+
+6. Pārbaudīt, vai sistēma piedāvā receptes, kuras iespējams pagatavot no plānā iekļautajiem produktiem.
+
+7. Veikt diētas analīzi un salīdzināt iegūtos rezultātus ar sagaidāmajiem aprēķiniem.
+
+8. Pārbaudīt kaloriju aprēķinu, izmantojot dažādas sastāvdaļu vērtības.
+
+9. Izmērīt sistēmas atbildes laiku un reģistrēt iegūtos rezultātus.
+
+10. Salīdzināt iegūtos rezultātus ar iepriekš noteiktajām mērķa vērtībām.
