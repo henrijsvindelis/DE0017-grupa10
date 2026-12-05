@@ -2,16 +2,17 @@
 
 ## 1. daļa: Vai funkcija darbojas, kā paredzēts?
 
-Mērķis: Novērtēt, vai sistēmas galvenās funkcionalitātes darbojas pareizi un atbilst lietotāja vajadzībām.
+Mērķis: Novērtēt, vai sistēmas galvenās funkcionalitātes (lietotāja reģistrācija, veģetāro opciju filtrēšana, izvēļu saglabāšana, diētas plānošana, analīze un maltītes kaloriju aprēķins) darbojas pareizi un atbilst lietotāja vajadzībām.
 
 ### Lietotāja stāsts Nr. 1
 Klients vēlas apskatīt tikai veģetārās opcijas, jo jāmaksimizē klientu daudzveidību (Prioritāte: 2).
+Funkcionālā piemērotība → Pareizi attēloto veģetāro opciju īpatsvars (mērķis: 100%).
 
 | Nr. | Akceptēšanas kritērijs | Kā pārbaudīsim |
 | :--- | :--- | :--- |
-| 1.1 | Aktivizējot veģetāro opciju filtru, sarakstā tiek parādītas tikai opcijas ar atzīmi «Veģetārs» | Manuāla pārbaude |
+| 1.1 | Aktivizējot veģetāro opciju filtru, sarakstā tiek parādītas 100% opciju ar atzīmi «Veģetārs» (0 neveģetāru vienību) | Manuāla pārbaude |
 | 1.2 | Atspējojot veģetāro opciju filtru, atkal tiek parādīts pilns pieejamo opciju saraksts | Manuāla pārbaude |
-| 1.3 | Ja veģetāru opciju nav, tiek parādīts saprotams paziņojums, nevis tukša/kļūdaina lapa | Manuāla pārbaude |
+| 1.3 | Ja veģetāru opciju nav, tiek parādīts saprotams paziņojums (nevis tukša ekrāna kļūda) | Manuāla pārbaude |
 
 ### Lietotāja stāsts Nr. 2
 Klients vēlas piereģistrēties, jo vēlas, lai tā izvēles tiktu saglabātas (Prioritāte: 1).
@@ -19,7 +20,7 @@ Klients vēlas piereģistrēties, jo vēlas, lai tā izvēles tiktu saglabātas 
 | Nr. | Akceptēšanas kritērijs | Kā pārbaudīsim |
 | :--- | :--- | :--- |
 | 2.1 | Ievadot korektus reģistrācijas datus, lietotāja konts un izvēles saglabājas arī pēc atkārtotas pieslēgšanās | Manuāla pārbaude |
-| 2.2 | Reģistrēšana ar jau aizņemtu e-pastu vai nepareiziem datiem, tiek parādīts kļūdas ziņojums un konts netiek izveidots | Automātisks tests |
+| 2.2 | Reģistrēšana ar jau aizņemtu e-pastu vai nepareiziem datiem, tiek parādīts kļūdas ziņojums un konts netiek izveidots (100% noraidīšana) | Automātisks tests |
 | 2.3 | Izvēļu atjaunināšana pēc reģistrācijas saglabā jaunākās vērtības | Manuāla pārbaude |
 
 ### Lietotāja stāsts Nr. 3
@@ -27,21 +28,21 @@ Klients vēlas saplānot sev diētu, jo grib veselīgāku dzīves stilu (Priorit
 
 | Nr. | Akceptēšanas kritērijs | Kā pārbaudīsim |
 | :--- | :--- | :--- |
-| 3.1 | Izvēloties savu budžetu tiek sastādīts dietas plāns uz nedēļu | Manuāla pārbaude |
-| 3.2 | Diētas plānā iekļautās opcijas atbilst lietotāja norādītajiem parametriem (piem. veģitārs vai alerģijas)| Automātisks tests |
+| 3.1 | Izvēloties budžetu, tiek sastādīts diētas plāns uz nedēļu un kopējā summa nepārsniedz norādīto budžetu | Manuāla pārbaude |
+| 3.2 | Diētas plānā iekļautās opcijas atbilst lietotāja parametriem (piem., veģetārs, alerģijas/izslēgtie produkti, svara mērķis) | Automātisks tests |
 | 3.3 | Ja diētas plāns netiek saglabāts (piem., nav norādīts budžets), lietotājs saņem brīdinājumu | Manuāla pārbaude |
-| 3.4 | Tiek norādīti produkti un to uzņemšanas daudzums lai tiktu sasniegts pietiekams vajadzīgo uzturvielu uzņēmums nedēļas laikā| Manuāla pārbaude |
-| 3.5 | Tiek piedāvātas jau gatavas receptes kuras var pagatavot no piedāvātajiem produktiem uz visu nedēļu| Manuāla pārbaude |
+| 3.4 | Tiek norādīti produkti un to daudzumi nedēļas periodam paredzēto uzturvielu sasniegšanai| Manuāla pārbaude |
+| 3.5 | Piedāvātās receptes ir pagatavojamas no pieejamajiem/plānā iekļautajiem produktiem | Manuāla pārbaude |
 
 ### Lietotāja stāsts Nr. 4
-Klients vēlas anilizēt diētu, jo vēlas izvēlēties labāko plānu sev (Prioritāte: 2).
+Klients vēlas analizēt diētu, jo vēlas izvēlēties labāko plānu sev (Prioritāte: 2).
 
 | Nr. | Akceptēšanas kritērijs | Kā pārbaudīsim |
 | :--- | :--- | :--- |
 | 4.1 | Pieprasot diētas analīzi, tiek parādīts kopsavilkums par izvēlēto plānu | Manuāla pārbaude |
 | 4.2 | Salīdzinot divus dažādus plānus ar zināmiem datiem, analīzes rādītāji sakrīt ar sagaidāmajiem aprēķiniem | Automātisks tests |
 | 4.3 | Ja plānā nav datu, analīzes skatā tiek parādīts atbilstošs paziņojums bez kļūdām | Manuāla pārbaude |
-| 4.4 | Analīzes izveidē tiek stingri ievērots klienta budžets un tas netiek pārkāpts pat ja trūkst noteiktu uzturvielu| Manuāla pārbaude |
+| 4.4 | Analīzes/plāna izveidē tiek ievērots klienta budžets, pat ja trūkst noteiktu uzturvielu | Manuāla pārbaude |
 
 ### Lietotāja stāsts Nr. 5
 Klients vēlas aprēķināt cik kalorijas tiek iegūtas no vienas maltītes, jo jānovērtē maltītes alternatīvas (Prioritāte: 3).
@@ -52,7 +53,7 @@ Klients vēlas aprēķināt cik kalorijas tiek iegūtas no vienas maltītes, jo 
 | 5.2 | Pie zināmiem testa datiem, piem., maltīte ar 250 kcal + 150 kcal, aprēķinātais rezultāts ir 400 kcal | Automātisks tests |
 | 5.3 | Ievadot nekorektu vērtību (piem., negatīvu skaitli vai tekstu), tiek parādīts kļūdas ziņojums | Automātisks tests |
 
-## 2. daļa: Funkciju pareizdarbības noteikšana un pārbaude?
+## 2. daļa: Funkciju pareizdarbības noteikšana un pārbaude
 
 ### 1. Kvalitātes rādītāji (ISO/IEC 25010)
 
@@ -85,11 +86,11 @@ Klients vēlas aprēķināt cik kalorijas tiek iegūtas no vienas maltītes, jo 
 | 3 | E-pasta adrese | Brīva / Jau reģistrēta | 2 |
 | 4 | Pieejamais klienta budžets | 35-100 eiro | 3 |
 | 5 | Klientu ikdienas kaloriju prasības | 500-10000 kcal | 3 |
-| 6 | Klientu mērķis | Zaudēts svaru /Pielikt svaru /Nemainīt svaru | 3 |
+| 6 | Klientu mērķis | Zaudēt svaru / Pielikt svaru / Nemainīt svaru | 3 |
 | 7 | Diētas plāna dati | Ir dati / Nav datu | 4 |
-| 7 | Klientu BMI | 10-50 | 4 |
-| 8 | Maltītes kaloriju vērtības | Pozitīvas / Negatīvas / Nekorektas | 5 |
-| 9 | Sastāvdaļu skaits | 1 / 2 / 3 | 5 |
+| 8 | Klientu BMI | 10-50 | 4 |
+| 9 | Maltītes kaloriju vērtības | Pozitīvas / Negatīvas / Nekorektas | 5 |
+| 10 | Sastāvdaļu skaits | 1 / 2 / 3 | 5 |
 
 ### 3.2. Novērtēšanas mēri
 
@@ -130,7 +131,7 @@ Klients vēlas aprēķināt cik kalorijas tiek iegūtas no vienas maltītes, jo 
 | T6 | Norādīts BMI 50 | Sistēma korekti apstrādā augstu BMI vērtību un parāda atbilstošu informāciju. | 4 |
 | T7 | Izvēlētas sastāvdaļas ar 250 kcal un 150 kcal | Sistēma aprēķina kopā 400 kcal. | 5 |
 | T8 | Ievadīta negatīva kaloriju vērtība | Sistēma parāda kļūdas paziņojumu. | 5 |
-| T9 | Tiek izmantota funkcjia kas ģenerē receptes ar MI | Sistēma piedāvā receptes, kuras iespējams pagatavot no pieejamajiem produktiem. | 3 |
+| T9 | Tiek izmantota funkcija, kas ģenerē receptes ar MI | Sistēma piedāvā receptes, kuras iespējams pagatavot no pieejamajiem produktiem. | 3 |
 
 ## 3.5. Eksperimenta veikšanas kārtība
 
