@@ -14,12 +14,16 @@ export function MealPlannerPage({ user }) {
   const [status, setStatus] = useState({ message: '', error: false });
   const [plan, setPlan] = useState(null);
   const [generating, setGenerating] = useState(false);
+  const [weeklyBudget, setWeeklyBudget] = useState('50');
+  const [weeklyDiet, setWeeklyDiet] = useState(user?.diet === 'vegetarian' ? 'vegetarian' : 'standard');
+  const [weeklyAllergens, setWeeklyAllergens] = useState([]);
   const [savedPlans, setSavedPlans] = useState([]);
   const [saving, setSaving] = useState(false);
   const [planSaved, setPlanSaved] = useState(false);
 
   useEffect(() => {
     if (!user) return;
+    setWeeklyDiet(user.diet === 'vegetarian' ? 'vegetarian' : 'standard');
     requestJson('/api/nutrition/target').then(setTarget).catch((error) => setTargetError(error.message));
     requestJson('/api/pantry').then((result) => setPantry(result.pantry)).catch(() => {});
     requestJson('/api/meal-plans').then((result) => setSavedPlans(result.plans.filter((saved) => saved.plan?.meals))).catch(() => {});
@@ -53,6 +57,24 @@ export function MealPlannerPage({ user }) {
     setStatus({ message: '', error: false });
     try {
       setPlan(await requestJson('/api/meal-plan/generate', { method: 'POST' }));
+      setPlanSaved(false);
+    } catch (error) {
+      setStatus({ message: error.message, error: true });
+    } finally {
+      setGenerating(false);
+    }
+  }
+
+  async function generateWeeklyPlan() {
+    setGenerating(true);
+    setStatus({ message: '', error: false });
+    try {
+      const result = await requestJson('/api/meal-plan/generate-week', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ budget: Number(weeklyBudget), diet: weeklyDiet, allergens: weeklyAllergens })
+      });
+      setPlan(result);
       setPlanSaved(false);
     } catch (error) {
       setStatus({ message: error.message, error: true });
@@ -110,7 +132,7 @@ export function MealPlannerPage({ user }) {
     <main className="mx-auto grid max-w-5xl gap-8 px-5 py-14">
       <div>
         <p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-terracotta">Meal planner</p>
-        <h1 className="font-display text-4xl text-forest sm:text-5xl">Plan your day from what you have.</h1>
+        <h1 className="font-display text-4xl text-forest sm:text-5xl">Plan affordable meals for your whole week.</h1>
       </div>
       <AddProductDialog open={productDialogOpen} onClose={() => setProductDialogOpen(false)} onSaved={(nextPantry) => nextPantry && setPantry(nextPantry)} />
 
@@ -162,6 +184,43 @@ export function MealPlannerPage({ user }) {
         </section>
       )}
 
+      <section className="rounded-3xl border border-forest/10 bg-white p-7 shadow-sm">
+        <p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-terracotta">New feature</p>
+        <h2 className="mb-2 font-display text-2xl text-forest">Plan your whole week by budget</h2>
+        <p className="mb-5 text-sm text-ink/60">Enter your full grocery budget for seven days. The planner builds a new shopping list from the product catalogue; it does not depend on what is currently in your fridge.</p>
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="min-w-40 flex-1 text-sm font-semibold text-forest">
+            Weekly budget (€)
+            <input type="number" min="5" max="1000" step="1" value={weeklyBudget}
+              onChange={(event) => setWeeklyBudget(event.target.value)} className={inputClass} />
+          </label>
+          <label className="min-w-40 flex-1 text-sm font-semibold text-forest">
+            Diet
+            <select value={weeklyDiet} onChange={(event) => setWeeklyDiet(event.target.value)} className={inputClass}>
+              <option value="standard">No vegetarian restriction</option>
+              <option value="vegetarian">Vegetarian</option>
+            </select>
+          </label>
+          <button type="button" onClick={generateWeeklyPlan}
+            disabled={generating || !target || Number(weeklyBudget) < 5 || Number(weeklyBudget) > 1000}
+            className="rounded-xl bg-terracotta px-6 py-3.5 text-sm font-bold text-white transition hover:bg-terracotta-dark disabled:opacity-60">
+            {generating ? 'Generating… (up to 1 min)' : 'Generate 7-day plan'}
+          </button>
+          <div className="w-full pt-2">
+            <p className="mb-2 text-sm font-semibold text-forest">Exclude allergens</p>
+            <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-ink/70">
+              {[['gluten', 'Gluten'], ['milk', 'Milk'], ['eggs', 'Eggs'], ['fish', 'Fish'], ['peanuts', 'Peanuts'], ['nuts', 'Tree nuts']].map(([value, label]) => (
+                <label key={value} className="flex items-center gap-2">
+                  <input type="checkbox" checked={weeklyAllergens.includes(value)} onChange={(event) => setWeeklyAllergens((current) => event.target.checked ? [...current, value] : current.filter((item) => item !== value))} />
+                  {label}
+                </label>
+              ))}
+            </div>
+            <p className="mt-2 text-xs text-ink/50">Allergen tags are inferred from product names and categories in the current catalogue. Check product labels before eating.</p>
+          </div>
+        </div>
+      </section>
+
       <div className="grid gap-3">
         <button type="button" onClick={generatePlan} disabled={generating || !pantry.length || !target}
           className="justify-self-start rounded-xl bg-terracotta px-6 py-4 text-sm font-bold text-white transition hover:bg-terracotta-dark disabled:opacity-60">
@@ -174,16 +233,60 @@ export function MealPlannerPage({ user }) {
         <section className="grid gap-5">
           <div className="flex flex-wrap items-end justify-between gap-3 border-b border-forest/15 pb-4">
             <h2 className="mb-0 font-display text-3xl text-forest">
-              {plan.mode === 'plan' ? 'Your meal plan for the day' : plan.incomplete ? 'Part of your meal plan' : 'Recipes you can make'}
+              {plan.mode === 'weekly' ? 'Your 7-day meal plan' : plan.mode === 'plan' ? 'Your meal plan for the day' : plan.incomplete ? 'Part of your meal plan' : 'Recipes you can make'}
             </h2>
             <div className="flex items-center gap-4">
-              <p className="mb-0 text-sm font-semibold text-ink/60">{plan.totalKcal} / {plan.target?.dailyKcal} kcal · {plan.totalProtein} g protein</p>
+              <p className="mb-0 text-sm font-semibold text-ink/60">{plan.mode === 'weekly' ? `${plan.averageDailyKcal} kcal/day · €${plan.estimatedCostEur} / €${plan.budgetEur}` : `${plan.totalKcal} / ${plan.target?.dailyKcal} kcal · ${plan.totalProtein} g protein`}</p>
               <button type="button" onClick={() => setPlan(null)} className="rounded-xl border border-forest/15 px-4 py-2 text-sm font-bold text-forest transition hover:bg-cream">
                 Close
               </button>
             </div>
           </div>
-          {plan.incomplete ? (
+          {plan.mode === 'weekly' ? (
+            <div className="grid gap-6">
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div className="rounded-2xl bg-cream/70 p-4"><p className="mb-1 text-xs font-bold uppercase tracking-wider text-ink/45">Estimated shopping</p><p className="mb-0 text-2xl font-semibold text-forest">€{plan.estimatedCostEur}</p></div>
+                <div className="rounded-2xl bg-cream/70 p-4"><p className="mb-1 text-xs font-bold uppercase tracking-wider text-ink/45">Budget left</p><p className="mb-0 text-2xl font-semibold text-forest">€{plan.remainingBudgetEur}</p></div>
+                <div className="rounded-2xl bg-cream/70 p-4"><p className="mb-1 text-xs font-bold uppercase tracking-wider text-ink/45">Daily average</p><p className="mb-0 text-2xl font-semibold text-forest">{plan.averageDailyKcal} kcal</p></div>
+              </div>
+              {plan.comparison && (
+                <section className="rounded-2xl border border-forest/10 bg-white p-5">
+                  <h3 className="mb-2 font-display text-xl text-forest">Algorithm vs AI comparison</h3>
+                  <p className="mb-3 text-sm text-ink/70">{plan.comparison.explanation}</p>
+                  <div className="grid gap-3 sm:grid-cols-3 text-sm">
+                    <div className="rounded-xl bg-cream/70 p-3"><span className="block text-xs text-ink/50">Selected result</span><strong className="text-forest">{plan.comparison.selectedMethod === 'ai' ? 'AI plan' : 'Our algorithm'}</strong></div>
+                    <div className="rounded-xl bg-cream/70 p-3"><span className="block text-xs text-ink/50">Algorithm score</span><strong className="text-forest">{plan.comparison.algorithmScore}</strong></div>
+                    <div className="rounded-xl bg-cream/70 p-3"><span className="block text-xs text-ink/50">AI score</span><strong className="text-forest">{plan.comparison.aiScore ?? 'Not available'}</strong></div>
+                  </div>
+                  <p className="mt-2 mb-0 text-xs text-ink/50">Lower score is better. The score combines calorie and protein target deviation, estimated cost and recipe variety.</p>
+                </section>
+              )}
+              <section className="rounded-2xl border border-forest/10 bg-white p-5">
+                <h3 className="mb-3 font-display text-xl text-forest">Shopping list</h3>
+                {plan.shoppingList?.length ? (
+                  <ul className="mb-0 grid gap-2 sm:grid-cols-2">
+                    {plan.shoppingList.map((item) => (
+                      <li key={item.foodItemId} className="flex justify-between gap-3 border-b border-forest/5 py-2 text-sm">
+                        <span>{item.name} · {item.grams} g</span><strong className="text-forest">€{item.costEur.toFixed(2)}</strong>
+                      </li>
+                    ))}
+                  </ul>
+                ) : <p className="mb-0 text-sm text-ink/60">All planned ingredients are already available in your products.</p>}
+              </section>
+              {plan.days?.map((day) => (
+                <section key={day.day} className="grid gap-3">
+                  <div className="flex items-baseline justify-between border-b border-forest/15 pb-2">
+                    <h3 className="mb-0 font-display text-2xl text-forest">Day {day.day}</h3>
+                    <span className="text-sm font-semibold text-ink/60">{day.totalKcal} kcal</span>
+                  </div>
+                  <div className="grid gap-4 md:grid-cols-2">
+                    {day.meals.map((meal, index) => <MealPlanCard key={`${day.day}-${meal.type}-${index}`} meal={meal} />)}
+                  </div>
+                </section>
+              ))}
+            </div>
+          ) : null}
+          {plan.mode !== 'weekly' && plan.incomplete ? (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-terracotta/20 bg-terracotta/5 px-5 py-4 text-sm text-terracotta-dark">
               <span>You have enough products for a full day, but the AI could not fill every meal this time.</span>
               {!planSaved && (
@@ -193,17 +296,19 @@ export function MealPlannerPage({ user }) {
                 </button>
               )}
             </div>
-          ) : plan.mode !== 'plan' && <p className="mb-0 text-sm text-ink/60">Your products are not enough for a full day, so here are recipes you can make now.</p>}
-          <div className="grid gap-5 md:grid-cols-2">
-            {(plan.meals || []).map((meal, index) => <MealPlanCard key={`${meal.type}-${index}`} meal={meal} />)}
-          </div>
+          ) : plan.mode !== 'weekly' && plan.mode !== 'plan' && <p className="mb-0 text-sm text-ink/60">Your products are not enough for a full day, so here are recipes you can make now.</p>}
+          {plan.mode !== 'weekly' && (
+            <div className="grid gap-5 md:grid-cols-2">
+              {(plan.meals || []).map((meal, index) => <MealPlanCard key={`${meal.type}-${index}`} meal={meal} />)}
+            </div>
+          )}
           {plan.note && <p className="mb-0 text-sm italic text-ink/60">{plan.note}</p>}
           {plan.analysis && <PlanAnalysis analysis={plan.analysis} />}
           <button type="button" onClick={savePlan} disabled={saving || planSaved}
             className="justify-self-start rounded-xl bg-forest px-5 py-3 text-sm font-bold text-white transition hover:bg-forest-light disabled:opacity-60">
             {planSaved ? 'Saved' : saving ? 'Saving…' : 'Save this plan'}
           </button>
-          <p className="mb-0 text-xs text-ink/45">Generated by AI. Nutrition values are calculated from our database and are for guidance only, not medical advice.</p>
+          <p className="mb-0 text-xs text-ink/45">Generated by AI. Nutrition values are calculated from our database and are for guidance only, not medical advice. Shopping costs are estimated by ingredient weight; actual package prices may differ.</p>
         </section>
       )}
     </main>

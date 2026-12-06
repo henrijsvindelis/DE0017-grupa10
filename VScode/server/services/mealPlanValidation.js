@@ -105,20 +105,24 @@ function validateMealPlan(raw, pantry, target, { vegetarian = false } = {}) {
 }
 
 function sanitizePlan(plan) {
-  const meals = (Array.isArray(plan?.meals) ? plan.meals : []).slice(0, 10).map((meal) => ({
+  const cleanMeal = (meal) => ({
     type: mealTypes.includes(meal?.type) ? meal.type : 'snack',
+    ...(Number.isInteger(Number(meal?.day)) ? { day: Number(meal.day) } : {}),
     name: String(meal?.name || '').slice(0, 100),
     steps: (Array.isArray(meal?.steps) ? meal.steps : []).slice(0, 15).map((s) => String(s).slice(0, 500)),
     ingredients: (Array.isArray(meal?.ingredients) ? meal.ingredients : []).slice(0, 20).map((i) => ({
       foodItemId: String(i?.foodItemId || ''), name: String(i?.name || '').slice(0, 100),
-      grams: Number(i?.grams) || 0, kcal: Number(i?.kcal) || 0
+      grams: Number(i?.grams) || 0, kcal: Number(i?.kcal) || 0,
+      protein: Number(i?.protein) || 0, fat: Number(i?.fat) || 0,
+      carbohydrates: Number(i?.carbohydrates) || 0
     })),
     kcal: Number(meal?.kcal) || 0,
     protein: Number(meal?.protein) || 0,
     targetKcal: Number(meal?.targetKcal) || 0
-  }));
-  return {
-    mode: plan?.mode === 'plan' ? 'plan' : 'recipes',
+  });
+  const meals = (Array.isArray(plan?.meals) ? plan.meals : []).slice(0, 40).map(cleanMeal);
+  const sanitized = {
+    mode: plan?.mode === 'weekly' ? 'weekly' : plan?.mode === 'plan' ? 'plan' : 'recipes',
     meals,
     totalKcal: Number(plan?.totalKcal) || 0,
     totalProtein: Number(plan?.totalProtein) || 0,
@@ -127,6 +131,33 @@ function sanitizePlan(plan) {
     ...(plan?.incomplete === true ? { incomplete: true } : {}),
     ...(plan?.analysis ? { analysis: sanitizeAnalysis(plan.analysis) } : {})
   };
+  if (plan?.mode === 'weekly') {
+    sanitized.budgetEur = Number(plan.budgetEur) || 0;
+    sanitized.estimatedCostEur = Number(plan.estimatedCostEur) || 0;
+    sanitized.remainingBudgetEur = Number(plan.remainingBudgetEur) || 0;
+    sanitized.averageDailyKcal = Number(plan.averageDailyKcal) || 0;
+    sanitized.days = (Array.isArray(plan.days) ? plan.days : []).slice(0, 7).map((day) => ({
+      day: Number(day.day) || 0,
+      totalKcal: Number(day.totalKcal) || 0,
+      meals: (Array.isArray(day.meals) ? day.meals : []).slice(0, 4).map(cleanMeal)
+    }));
+    sanitized.shoppingList = (Array.isArray(plan.shoppingList) ? plan.shoppingList : []).slice(0, 100).map((item) => ({
+      foodItemId: String(item.foodItemId || ''),
+      name: String(item.name || '').slice(0, 100),
+      grams: Number(item.grams) || 0,
+      priceEurPerKg: Number(item.priceEurPerKg) || 0,
+      costEur: Number(item.costEur) || 0
+    }));
+    if (plan.comparison && typeof plan.comparison === 'object') {
+      sanitized.comparison = {
+        selectedMethod: plan.comparison.selectedMethod === 'ai' ? 'ai' : 'algorithm',
+        algorithmScore: Number(plan.comparison.algorithmScore) || 0,
+        aiScore: Number.isFinite(Number(plan.comparison.aiScore)) ? Number(plan.comparison.aiScore) : null,
+        explanation: String(plan.comparison.explanation || '').slice(0, 300)
+      };
+    }
+  }
+  return sanitized;
 }
 
 module.exports = { sanitizePlan, validateMealPlan };

@@ -25,6 +25,7 @@ app.use(require('./routes/nutrition'));
 app.use(require('./routes/products'));
 app.use(require('./routes/pantry'));
 app.use(require('./routes/mealPlan'));
+app.use(require('./routes/weeklyMealPlan'));
 app.use(require('./routes/mealPlans'));
 
 mongoose.connection.on('connected', async () => {
