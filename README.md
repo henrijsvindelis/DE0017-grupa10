@@ -1,6 +1,6 @@
 # Quality Food
 
-A meal-planning web app built with React, Tailwind CSS, Express and MongoDB. Users keep a list of the products they have at home, and the app uses AI to build a daily meal plan from those products that matches their calorie target, calculated from their profile (weight, height, age, activity level and goal). Recipes are not entered by hand: they are created from the meal plans users save, and the most popular ones are shown on the home page.
+A meal-planning web app built with React, Tailwind CSS, Express and MongoDB. It supports both daily meal planning from products at home and a weekly affordable meal planner that starts from a grocery budget, generates a shopping list from the product catalogue, and compares a deterministic algorithm with an AI-generated plan. Recipes are created from saved meal plans, and the most popular ones are shown on the home page.
 
 ## Run with Docker (recommended)
 
@@ -15,7 +15,7 @@ Docker runs the app and the database with fixed versions (Node.js 22, MongoDB 7)
 
 ```
 git clone https://github.com/henrijsvindelis/DE0017-grupa10.git
-cd ".\VScode"
+cd DE0017-grupa10/VScode
 ```
 
 ### 3. Add the AI keys
@@ -31,7 +31,7 @@ Gemini is used first. If it is busy or unavailable, the app automatically falls 
 
 `.env` is listed in `.gitignore`. Never commit it or share the keys.
 
-The app works without any keys too; only the "Generate meal plan" button will show an error.
+The app works without AI keys too: daily AI generation will be unavailable, but weekly planning can still return the deterministic algorithm result. Comparing it with an AI candidate requires at least one key.
 
 ### 4. Start
 
@@ -75,10 +75,23 @@ docker exec quality-food-mongo-1 mongosh qualityfood --eval 'db.users.updateOne(
 
 1. Log in as `demo@qualityfood.lv` (the profile and product list are already filled in), or register your own account and fill in age, sex, height, weight, activity level and goal under **Profile**.
 2. Open **Meal planner** and add the products you have and how many grams. Pick a product from the database, or type a new name with the nutrition per 100 g from the package; new products are saved as *Unverified* until an Admin checks them.
-3. Press **Generate meal plan**. If your products are enough for a full day, you get breakfast, lunch, dinner and a snack; otherwise you get recipes you can make right now.
+3. For daily planning, press **Generate meal plan**. If your products are enough for a full day, you get breakfast, lunch, dinner and a snack; otherwise you get recipes you can make right now. For weekly planning, enter a budget, choose diet/allergen filters and press **Generate 7-day plan**.
 4. Press **Save this plan** to keep it. Saved plans appear under **Saved meal plans**, and their dishes become recipes on the home page, ranked by how many users saved them.
 
 The AI suggests the meals, but the server checks every answer: it may only use the user's products, never more grams than available, and all calories and protein are recalculated from our own database.
+
+## Weekly budget meal planner
+
+The Meal planner includes a **Generate 7-day plan** workflow. The user enters a total weekly grocery budget, selects a standard or vegetarian diet, and can exclude gluten, milk, eggs, fish, peanuts and tree nuts. The weekly workflow builds a new shopping list from the product catalogue; it does not read or subtract the user's `My products` / pantry list.
+
+The weekly planner compares two candidates:
+
+1. **Our deterministic greedy algorithm** ranks catalogue products using a price-and-nutrition efficiency heuristic, selects a small set of products across food groups, and creates a 7-day / 28-meal candidate. Portion quantities are scaled toward the user's daily calorie target.
+2. **The AI candidate** receives the algorithm's selected products and their planned weekly quantities. It must create recipes using only that basket and stay within the same product quantity limits.
+
+Both candidates are recalculated and checked by the server against catalogue nutrition, diet/allergen filters and the weekly budget. A multi-criteria score is then calculated: calorie-target deviation, protein-target deviation, proportion of budget used, and unique recipe count. A lower score is better; the lower-scoring valid candidate is displayed. If an AI key is missing or the AI candidate fails validation, the deterministic algorithm still returns a plan.
+
+The shopping list aggregates ingredient grams across all seven days and estimates cost as `price_eur_per_kg × grams / 1000`. These are proportional ingredient costs, not full retail package checkout prices. Allergen classification is inferred from the current product names and categories; the catalogue does not yet contain a verified allergen declaration for every product. Users must still check packaging and should not rely on this feature as a medical allergy guarantee.
 
 ## Development mode
 
@@ -113,7 +126,8 @@ VScode/
 │   ├── routes/             auth, profile, health, foodItems, products, pantry, nutrition,
 │   │                       mealPlan (AI generation), mealPlans (saved plans)
 │   └── services/
-│       ├── ai.js           Meal plan prompt and Gemini / Groq calls
+│       ├── ai.js           Daily and weekly prompts, Gemini / Groq calls
+│       ├── weeklyPlanner.js Product selection heuristic, algorithm candidate, scoring and validation
 │       ├── mealPlanValidation.js  Checks AI answers against the user's products
 │       ├── nutrition.js    Daily target, nutrition checks, meal plan analysis
 │       ├── pantry.js       Loads a user's product list
@@ -156,7 +170,8 @@ The values are guidance only and not medical advice.
 | `GET /api/pantry` | The user's product list |
 | `POST /api/pantry` | Add or update a product: `{ foodItemId, grams }` or `{ name, grams, nutrition }` for a new, unverified product |
 | `DELETE /api/pantry/:foodItemId` | Remove a product from the list |
-| `POST /api/meal-plan/generate` | Generate a meal plan with AI from the user's products |
+| `POST /api/meal-plan/generate` | Generate a daily meal plan with AI from the user's products |
+| `POST /api/meal-plan/generate-week` | Generate and compare algorithm and AI weekly plans from a new catalogue shopping list (budget, diet, allergens) |
 | `GET /api/meal-plans` | The user's saved meal plans |
 | `POST /api/meal-plans` | Save a meal plan |
 | `DELETE /api/meal-plans/:id` | Delete a saved meal plan |
