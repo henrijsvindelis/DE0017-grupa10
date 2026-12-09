@@ -59,6 +59,8 @@ Klients vēlas aprēķināt cik kalorijas tiek iegūtas no vienas maltītes, jo 
 
 Kvalitātes rādītāju saikne ar lietotāju stāstiem
 #### 2.1. Nefunkcionālie kvalitātes rādītāji
+Kvalitātes novērtēšanai tika izvēlēti divi svarīgākie rādītāji: sistēmas atbildes laiks un patstāvīgi sekmīgi izpildīto uzdevumu īpatsvars. Atbildes laikam jābūt mazākam par 30 sekundēm, jo lietotājiem ir svarīgs ātrs pakalpojums. Savukārt augsts sekmīgi izpildīto uzdevumu īpatsvars nodrošina sistēmas precizitāti un uzticamību.
+
 | Kods | Kvalitātes rādītājs | Mērs | Mērķa vērtība | Kā mērīsim |
 |---|---|---|---|---|
 | K1 | Veiktspējas efektivitāte | Sistēmas atbildes laiks sekundēs | ≤ 30s | Ar hronometru mēra plānu ģenerēšanas un analīzes laiku |
