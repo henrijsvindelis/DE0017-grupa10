@@ -59,42 +59,42 @@ Klients vēlas aprēķināt cik kalorijas tiek iegūtas no vienas maltītes, jo 
 
 Kvalitātes rādītāju saikne ar lietotāju stāstiem
 #### 2.1. Nefunkcionālie kvalitātes rādītāji
-Kods | Kvalitātes rādītājs | Mērs | Mērķa vērtība | Kā mērīsim |
+| Kods | Kvalitātes rādītājs | Mērs | Mērķa vērtība | Kā mērīsim |
 |---|---|---|---|---|
-K1 | Veikstpējas efektivitāte | Sistēmas atbildes laiks sekundēs | ≤ 30s | Ar hronometru mēra plānu ģenerēšanas un analīzes laiku |
-K2 | Lietojamība | Patstāvīgi sekmīgi izpildīto uzdevumu īpatsvars | ≥ 90% | Novēro lietotājus un aprēķina sekmīgo mēģinājumu īpatsvaru|
+| K1 | Veiktspējas efektivitāte | Sistēmas atbildes laiks sekundēs | ≤ 30s | Ar hronometru mēra plānu ģenerēšanas un analīzes laiku |
+| K2 | Lietojamība | Patstāvīgi sekmīgi izpildīto uzdevumu īpatsvars | ≥ 90% | Novēro lietotājus un aprēķina sekmīgo mēģinājumu īpatsvaru |
 
 #### 2.2 Kvalitātes rādītāju saikne ar lietotāju stāstiem
-Lietotāja stāsts | Kvalitātes rādītājs | Akceptēšanas kritērijs |
+| Lietotāja stāsts | Kvalitātes rādītājs | Akceptēšanas kritērijs |
 |---|---|---|
-Nr.3 - Diētas plānošana | K1 | 3.6 |
-Nr.3 - Diētas plānošana | K2 | 3.7 |
-Nr.4 - Diētas analīze | K1 | 4.5 |
+| Nr.3 - Diētas plānošana | K1 | 3.6 |
+| Nr.3 - Diētas plānošana | K2 | 3.7 |
+| Nr.4 - Diētas analīze | K1 | 4.5 |
 #### 2.3 Eksperimenta plāns 
 Novērtēt un novērot, kā lietotāja nedēļas budžets un dienas kaloriju mērķis ietekmē diētas plāna ģenerēšanas un analīzes ātrumu (K1), kā arī pārbaudīt, vai lietotāji spēj patstāvīgi izveidot budžetam atbilstošu diētas plānu (K2)
 ##### Ieejas mainīgie
-Nr. | Neatkarīgais mainīgais | Iespējamās vērtibas |
+| Nr. | Neatkarīgais mainīgais | Iespējamās vērtības |
 |---|---|---|
-1|Nedēļas budžets| 35 €, 70 €, 100 €|
-2|Dienas kaloriju mērķis|1800kcal, 2200kcal, 2600kcal|
+| 1 | Nedēļas budžets | 35 €, 70 €, 100 €|
+| 2 | Dienas kaloriju mērķis | 1800kcal, 2200kcal, 2600kcal |
 ##### Mainīgo kombināciju tabula
-*|1800 kcal | 2200 kcal | 2600 kcal |
+| * |1800 kcal | 2200 kcal | 2600 kcal |
 |---|---|---|---|
-35€|E1|E2|E3|
-70€|E4|E5|E6|
-100€|E7|E8|E9|
+| 35€ | E1 | E2 | E3 |
+| 70€ | E4 | E5 | E6 |
+| 100€ | E7 | E8 | E9 |
 
 Eksperiments|Budžets(€)|Kalorijas (kcal)|K1|K2 - mēģinājumu skaits|
 |---|---|---|---|---|
-E1|35|1800|≤ 30s|10|
-E2|35|2200|≤ 30s|10|
-E3|35|2600|≤ 30s|10|
-E4|70|1800|≤ 30s|10|
-E5|70|2200|≤ 30s|10|
-E6|70|2600|≤ 30s|10|
-E7|100|1800|≤ 30s|10|
-E8|100|2200|≤ 30s|10|
-E9|100|2600|≤ 30s|10|
+| E1 | 35 | 1800 | ≤ 30s | 10 |
+| E2 | 35 | 2200 | ≤ 30s | 10 |
+| E3 | 35 | 2600 | ≤ 30s | 10 |
+| E4 | 70 | 1800 | ≤ 30s | 10 |
+| E5 | 70 | 2200 | ≤ 30s | 10 |
+| E6 | 70 | 2600 | ≤ 30s | 10 |
+| E7 | 100 | 1800 | ≤ 30s | 10 |
+| E8 | 100 | 2200 | ≤ 30s | 10 |
+| E9 | 100 | 2600 | ≤ 30s | 10 |
 
 ### 2.4. Eksperimenta veikšanas kārtība
 
