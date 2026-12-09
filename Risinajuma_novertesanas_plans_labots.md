@@ -59,17 +59,17 @@ Klients vēlas aprēķināt cik kalorijas tiek iegūtas no vienas maltītes, jo 
 
 Kvalitātes rādītāju saikne ar lietotāju stāstiem
 #### 2.1. Nefunkcionālie kvalitātes rādītāji
-Kods | Kvalitātes rādītājs | Mērs | Mērķsa vērtība | Kā mērīsim |
+Kods | Kvalitātes rādītājs | Mērs | Mērķa vērtība | Kā mērīsim |
 |---|---|---|---|---|
-K1 | veikstpējas efektivitāte | Sistēmas atbildes laiks sekundēs | ≤ 30s | Ar hronometru mēra plānu ģenerēšanas un analīzes laiku |
+K1 | Veikstpējas efektivitāte | Sistēmas atbildes laiks sekundēs | ≤ 30s | Ar hronometru mēra plānu ģenerēšanas un analīzes laiku |
 K2 | Lietojamība | Patstāvīgi sekmīgi izpildīto uzdevumu īpatsvars | ≥ 90% | Novēro lietotājus un aprēķina sekmīgo mēģinājumu īpatsvaru|
 
 #### 2.2 Kvalitātes rādītāju saikne ar lietotāju stāstiem
 Lietotāja stāsts | Kvalitātes rādītājs | Akceptēšanas kritērijs |
 |---|---|---|
-Nr.3 - Diētas plānošana | K1 | 3.6|
-Nr.3 - Diētas plānošana | K2 | 3.7|
-Nr.4 - Diētas analīze | K1| 4.5|
+Nr.3 - Diētas plānošana | K1 | 3.6 |
+Nr.3 - Diētas plānošana | K2 | 3.7 |
+Nr.4 - Diētas analīze | K1 | 4.5 |
 #### 2.3 Eksperimenta plāns 
 Novērtēt un novērot, kā lietotāja nedēļas budžets un dienas kaloriju mērķis ietekmē diētas plāna ģenerēšanas un analīzes ātrumu (K1), kā arī pārbaudīt, vai lietotāji spēj patstāvīgi izveidot budžetam atbilstošu diētas plānu (K2)
 ##### Ieejas mainīgie
