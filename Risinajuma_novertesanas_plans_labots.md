@@ -71,9 +71,9 @@ Nr.3 - Diētas plānošana | K1 | 3.6|
 Nr.3 - Diētas plānošana | K2 | 3.7|
 Nr.4 - Diētas analīze | K1| 4.5|
 #### 2.3 Eksperimenta plāns 
-Novērtēt un novērot, kā lietotāja nedēļas budžets un dienas kaloriju mērķis ietekmē diētas plāna ģenerēšanas un analīzes ātrumu (K1), kā arī pārbaudīt, vai liettāji spēj patstāvīgi izveidot budžetam atbilstošu diētas plānu (K2)
+Novērtēt un novērot, kā lietotāja nedēļas budžets un dienas kaloriju mērķis ietekmē diētas plāna ģenerēšanas un analīzes ātrumu (K1), kā arī pārbaudīt, vai lietotāji spēj patstāvīgi izveidot budžetam atbilstošu diētas plānu (K2)
 ##### Ieejas mainīgie
-Nr. | Neatkarīgais mainīgais | Iespējamās vēr'tibas |
+Nr. | Neatkarīgais mainīgais | Iespējamās vērtibas |
 |---|---|---|
 1|Nedēļas budžets| 35 €, 70 €, 100 €|
 2|Dienas kaloriju mērķis|1800kcal, 2200kcal, 2600kcal|
@@ -105,21 +105,6 @@ E9|100|2600|≤ 30s|10|
 5. Katrā kombinācijā papildus veic 10 standartizētus plāna ģenerēšanas un analīzes mērījumus (K1), neatkarīgi no lietojamības testa sekmēm. Analīzei izmanto attiecīgās kombinācijas iepriekš saglabātu plānu. Ja rezultāts netiek saņemts 30 s laikā, kritērijs nav izpildīts.
 6. Apkopo rezultātus un salīdzina ar mērķa vērtībām.
 
-#### 3.1. Ieejas mainīgie
-
-| Nr. | Ieejas mainīgais | Iespējamās vērtības | Saistītais lietotāja stāsts |
-|---|---|---|---|
-| 1 | Veģetārais filtrs | Ieslēgts / Izslēgts | 1 |
-| 2 | Reģistrācijas dati | Korekti / Nekorekti | 2 |
-| 3 | E-pasta adrese | Brīva / Jau reģistrēta | 2 |
-| 4 | Pieejamais klienta budžets | 35-100 eiro | 3 |
-| 5 | Klientu ikdienas kaloriju prasības | 500-10000 kcal | 3 |
-| 6 | Klientu mērķis | Zaudēt svaru / Pielikt svaru / Nemainīt svaru | 3 |
-| 7 | Diētas plāna dati | Ir dati / Nav datu | 4 |
-| 8 | Klientu BMI | 10-50 | 4 |
-| 9 | Maltītes kaloriju vērtības | Pozitīvas / Negatīvas / Nekorektas | 5 |
-| 10 | Sastāvdaļu skaits | 1 / 2 / 3 | 5 |
-
 ### 2.5. Papildu testa scenāriji
 
 T1–T9 ir atsevišķas funkcionālās pārbaudes un neaizstāj pilno eksperimenta kombināciju tabulu. BMI scenāriju sagaidāmo iznākumu precizē pēc sistēmas definētajām ievades robežām.
@@ -141,22 +126,6 @@ T1–T9 ir atsevišķas funkcionālās pārbaudes un neaizstāj pilno eksperimen
 **K1:** katram E1–E9 mēģinājumam reģistrē abu darbību laikus. Apkopo maksimālo laiku katrai darbībai; kritērijs izpildīts tikai tad, ja neviens mērījums nepārsniedz 30 s un visi rezultāti saņemti.
 
 **K2:** sekmīgo mēģinājumu skaitu dala ar visu mēģinājumu skaitu un reizina ar 100 %. Kopā nepieciešami vismaz 81 no 90 sekmīgiem mēģinājumiem. Atsevišķi norāda arī katras kombinācijas rezultātu.
-
-### Eksperimenta rezultātu piemērs 
-
-| Kombinācija | Ģenerēšana, max (s) | K1 izpildīts | K2 sekmīgi / kopā | K2 (%) |
-|---|---:|---|---|---:|
-| E1 | 27 | Jā | 10/10 | 100 % |
-| E2 | 28 | Jā | 10/10 | 100 % |
-| E3 | 32 | Nē | 10/10 | 100 % |
-| E4 | 28 | Jā | 10/10 | 100 % |
-| E5 | 27 | Jā | 10/10 | 100 % |
-| E6 | 26 | Jā | 10/10 | 100 % |
-| E7 | 28 | Jā | 10/10 | 100 % |
-| E8 | 27 | Jā | 10/10 | 100 % |
-| E9 | 29 | Jā | 10/10 | 100 % |
-
-**Secinājumi:** mazākā budžeta un lielākā kaloriju mērķa kombinācijā E3 plāna ģenerēšana pārsniedz 30 s, tādēļ K1 nav izpildīts. Kopējais lietojamības rādītājs sasniedz 100 %, E3 kombinācijā būtu prioritāri jāuzlabo plānošanas ātrums , daudz kalorijas un mazs budžets.
 
 
 
