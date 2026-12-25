@@ -38,6 +38,35 @@ Atbildi TIKAI ar JSON šādā formā:
 type ir viens no: breakfast, lunch, dinner, snack.`;
 }
 
+
+function buildWeeklyMealPlanPrompt(target, products, pantry, budget, vegetarian = false) {
+  const availableAtHome = Object.fromEntries(pantry.map((item) => [item.foodItemId, item.grams]));
+  const catalog = products.map((p) => ({
+    id: p.id, name: p.name, category: p.category || '',
+    kcal_100g: p.kcal_100g, protein_100g: p.protein_100g,
+    price_eur_per_kg: p.price_eur_per_kg,
+    availableAtHomeGrams: availableAtHome[p.id] || 0
+  }));
+  return `Tu esi uztura plānotājs Latvijā. Izveido pilnu 7 dienu ēdienkarti latviešu valodā.
+Nedēļas kopējais PAPILDU PĒRKAMO produktu budžets ir ${budget.toFixed(2)} EUR. Produkti, kas jau ir mājās, ir bez papildu izmaksām.
+Dienas uztura mērķis: ${target.dailyKcal} kcal un aptuveni ${target.proteinGrams} g olbaltumvielu.
+Lietotāja mērķis: ${target.goal}.${vegetarian ? '\nLietotājs ir veģetārietis: neizmanto gaļu, zivis vai citus gaļas produktus.' : ''}
+Produktu katalogs (izmanto tikai šos ID; cena EUR/kg; availableAtHomeGrams jau ir mājās):
+${JSON.stringify(catalog)}
+Prasības:
+- Izveido tieši 7 dienas (day 1 līdz day 7), katrai tieši 4 ēdienreizes: breakfast, lunch, dinner, snack.
+- Nedēļas plānā jābūt daudzveidīgiem, vienkāršiem Latvijā gatavojamiem ēdieniem. Plāno atkārtoti izmantot pērkamos produktus, lai nepārsniegtu budžetu un neradītu lielu pārtikas atlikumu.
+- Izmanto mājās esošos gramus vispirms. Pirkumu izmaksas aprēķini tikai daudzumam virs availableAtHomeGrams.
+- Pirkumu izmaksu summa pēc price_eur_per_kg * nepieciešamie_papildu_grami / 1000 nedrīkst pārsniegt ${budget.toFixed(2)} EUR. Atstāj nelielu rezervi.
+- Katrā ēdienreizē parasti 1–5 sastāvdaļas; sastāvdaļām jābūt no kataloga un norādi precīzu id un gramus.
+- Kalorijām dienā jābūt aptuveni ±15% no mērķa. Porcijas pielāgo, nevis pievieno nesaderīgus produktus.
+- Pagatavošanas soļos nemini sastāvdaļas, kas nav norādītas ingredients. Sāli, piparus, ūdeni un garšvielas drīkst minēt.
+- Grami ir neapstrādāta produkta svars.
+Atbildi tikai JSON:
+{"days":[{"day":1,"meals":[{"type":"breakfast","name":"...","steps":["..."],"ingredients":[{"id":"...","grams":100}]}]}],"note":"..."}
+`;
+}
+
 const aiProviders = [
   {
     name: 'Gemini',
@@ -52,7 +81,7 @@ const aiProviders = [
     model: () => process.env.GROQ_MODEL || 'openai/gpt-oss-120b',
     // gpt-oss ar noklusējuma spriešanu iztērē visus atbildes tokenus domāšanai un atgriež nogrieztu
     // vai tukšu atbildi (json_validate_failed); ar "low" atbilde ir pilna un ātra
-    options: (model) => (model.includes('gpt-oss') ? { reasoning_effort: 'low', max_completion_tokens: 6000 } : {})
+    options: (model) => (model.includes('gpt-oss') ? { reasoning_effort: 'low', max_completion_tokens: 14000 } : {})
   }
 ];
 
@@ -120,4 +149,4 @@ async function askGemini(prompt) {
   return Promise.reject(error);
 }
 
-module.exports = { askGemini, buildMealPlanPrompt };
+module.exports = { askGemini, buildMealPlanPrompt, buildWeeklyMealPlanPrompt };

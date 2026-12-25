@@ -5,7 +5,7 @@ export function MealPlanCard({ meal }) {
     <article className="rounded-2xl border border-forest/10 bg-white p-6 shadow-sm">
       <div className="mb-4 flex items-center justify-between gap-3">
         <span className="rounded-full bg-sage/60 px-3 py-1 text-xs font-bold uppercase tracking-wider text-forest">{mealLabels[meal.type]}</span>
-        <span className="text-sm font-semibold text-ink/60">{meal.kcal} / {meal.targetKcal} kcal</span>
+        <span className="text-sm font-semibold text-ink/60">{meal.kcal}{meal.targetKcal ? ` / ${meal.targetKcal}` : ''} kcal</span>
       </div>
       <h3 className="mb-1 font-display text-2xl text-forest">{meal.name}</h3>
       <p className="mb-4 text-sm text-ink/60">{meal.protein} g protein</p>
