@@ -151,7 +151,7 @@ export function AddProductDialog({ open, onClose, onSaved }) {
           </fieldset>
           {prefilled && <p className="-mt-2 mb-0 text-xs text-ink/55">Filled in from our checked database. Change the values if your package says otherwise.</p>}
           {!match && name.trim().length >= 2 && !suggestion && (
-            <p className="-mt-2 mb-0 text-xs text-ink/55">This product is not in our database yet. It will be added as a new, unverified product until an admin checks it.</p>
+            <p className="-mt-2 mb-0 text-xs text-ink/55">This product is not in our database yet. It will be saved as an unverified product visible only to your account until an admin checks it.</p>
           )}
           {suggestion && (
             <div className="flex flex-wrap items-center gap-3 rounded-xl border border-terracotta/20 bg-terracotta/5 px-4 py-3 text-sm text-terracotta-dark" role="alert">

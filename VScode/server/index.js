@@ -34,11 +34,11 @@ mongoose.connection.on('connected', async () => {
     await seedUsers();
     await seedMealPlans();
   } catch (error) {
-    console.error('Datubāzes sākotnējā aizpilde neizdevās:', error.message);
+    console.error('Database initialization failed:', error.message);
   }
   importSavedPlanRecipes()
     .then(backfillRecipeIngredients)
-    .catch((error) => console.error('Recepšu imports neizdevās:', error.message));
+    .catch((error) => console.error('Recipe import failed:', error.message));
 });
 
 app.get('*', (_request, response) => {

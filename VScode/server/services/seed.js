@@ -6,24 +6,18 @@ const { calculateNutritionTarget, withAnalysis } = require('./nutrition');
 const { sanitizePlan, validateMealPlan } = require('./mealPlanValidation');
 const { hashPassword } = require('./auth');
 const User = require('../models/User');
-const Pantry = require('../models/Pantry');
 const MealPlan = require('../models/MealPlan');
 const FoodItem = require('../models/FoodItem');
+const { foldName } = require('./productNames');
 
-// Ja datubāzē nav neviena produkta, ielādē visus no seed/products.json kā pārbaudītus
-async function seedProducts() {
-  if (await FoodItem.exists({ type: 'food-item' })) return;
+let seedProductsPromise;
 
-  const seedFile = seedProductsFile;
-  if (!fs.existsSync(seedFile)) {
-    console.warn(`Produktu seed fails nav atrasts: ${seedFile}`);
-    return;
-  }
-  const { products = [] } = JSON.parse(fs.readFileSync(seedFile, 'utf8'));
-  await FoodItem.insertMany(products.map((product) => ({
+function seedProductData(product) {
+  return {
     type: 'food-item',
     name: product.name,
     kcal_100g: product.kcal_100g,
+    kj_100g: product.kj_100g,
     protein_100g: product.protein_100g,
     fat_100g: product.fat_100g,
     carbohydrates_100g: product.carbohydrates_100g,
@@ -34,24 +28,75 @@ async function seedProducts() {
     price_eur_per_kg: product.price_eur_per_kg,
     source: 'user',
     verified: true
-  })));
-  console.log(`Ielādēti ${products.length} produkti no seed/products.json`);
+  };
+}
+
+function storedMapValue(values, key) {
+  return values instanceof Map ? values.get(key) : values?.[key];
+}
+
+function matchesSeedProduct(existing, product) {
+  const numberFields = ['kcal_100g', 'kj_100g', 'protein_100g', 'fat_100g', 'carbohydrates_100g', 'price_eur_per_kg'];
+  if (existing.name !== product.name || existing.verified === false) return false;
+  if (numberFields.some((field) => Number(existing[field]) !== Number(product[field]))) return false;
+  if (existing.category !== product.category || existing.vegetarian !== product.vegetarian) return false;
+  for (const [field, sourceField] of [['vitamins', 'vitamins_mg_100g'], ['minerals', 'minerals_mg_100g']]) {
+    const expectedValues = product[sourceField] || {};
+    const currentValues = existing[field] instanceof Map
+      ? Object.fromEntries(existing[field].entries())
+      : existing[field] || {};
+    if (Object.keys(currentValues).length !== Object.keys(expectedValues).length) return false;
+    for (const [key, value] of Object.entries(expectedValues)) {
+      if (Number(storedMapValue(existing[field], key)) !== Number(value)) return false;
+    }
+  }
+  return true;
+}
+
+async function syncSeedProducts() {
+  const seedFile = seedProductsFile;
+  if (!fs.existsSync(seedFile)) {
+    console.warn(`Shared product seed file not found: ${seedFile}`);
+    return;
+  }
+  const { products = [] } = JSON.parse(fs.readFileSync(seedFile, 'utf8'));
+  const existing = await FoodItem.find({ type: 'food-item', verified: { $ne: false } }).lean();
+  const existingByName = new Map(existing.map((product) => [foldName(product.name), product]));
+  const missingProducts = [];
+  const updateOperations = [];
+  for (const product of products) {
+    const name = foldName(product.name);
+    const current = existingByName.get(name);
+    if (!current) {
+      missingProducts.push(product);
+    } else if (!matchesSeedProduct(current, product)) {
+      updateOperations.push({
+        updateOne: {
+          filter: { _id: current._id },
+          update: { $set: seedProductData(product) }
+        }
+      });
+    }
+  }
+  if (updateOperations.length) await FoodItem.bulkWrite(updateOperations);
+  if (missingProducts.length) await FoodItem.insertMany(missingProducts.map(seedProductData));
+  if (updateOperations.length || missingProducts.length) {
+    console.log(`Shared products synchronized: added ${missingProducts.length}, updated ${updateOperations.length}.`);
+  }
+}
+
+function seedProducts() {
+  if (!seedProductsPromise) {
+    seedProductsPromise = syncSeedProducts().finally(() => {
+      seedProductsPromise = null;
+    });
+  }
+  return seedProductsPromise;
 }
 
 const demoPassword = 'Demo12345';
 
-const demoPantry = [
-  ['Auzu putraimi', 500],
-  ['Rīsi', 1000],
-  ['Kartupeļi', 2000],
-  ['Burkāni', 500],
-  ['Vistas gaļa', 800],
-  ['Vistas ola', 600],
-  ['Govs piens', 1000],
-  ['Svaigi āboli', 1000]
-];
-
-// Ja nav neviena lietotāja, izveido demo kontus (Admin un User ar aizpildītu profilu un produktiem)
+// Create demo accounts only when the database has no users; their product lists start empty.
 async function seedUsers() {
   if (await User.exists({})) return;
 
@@ -62,7 +107,7 @@ async function seedUsers() {
     ...(await hashPassword(demoPassword)),
     role: 'Admin'
   });
-  const demo = await User.create({
+  await User.create({
     email: 'demo@qualityfood.lv',
     username: 'demo',
     usernameKey: 'demo',
@@ -75,17 +120,10 @@ async function seedUsers() {
     ...(await hashPassword(demoPassword)),
     role: 'User'
   });
-
-  const products = await FoodItem.find({ type: 'food-item', name: { $in: demoPantry.map(([name]) => name) } }).lean();
-  const idByName = new Map(products.map((product) => [product.name, product.id]));
-  const entries = demoPantry
-    .filter(([name]) => idByName.has(name))
-    .map(([name, grams]) => ({ user: demo._id, foodItemId: idByName.get(name), grams }));
-  await Pantry.insertMany(entries);
-  console.log(`Izveidoti demo konti admin@qualityfood.lv un demo@qualityfood.lv (${entries.length} produkti sarakstā)`);
+  console.log('Created demo accounts admin@qualityfood.lv and demo@qualityfood.lv.');
 }
 
-// Demo ēdienkartes; grami ir neapstrādāta produkta svars, kalorijas aprēķina no produktu vērtībām datubāzē
+// Demo meal plans use uncooked product weights; calories are calculated from database values.
 const demoMealPlans = [
   {
     note: 'Demo ēdienkarte: ikdienas maltītes no produktiem mājās.',
@@ -147,7 +185,7 @@ const demoMealPlans = [
   }
 ];
 
-// Ja nav nevienas saglabātas ēdienkartes, demo lietotājam saglabā 2 ēdienkartes tāpat kā POST /api/meal-plans
+// If there are no saved meal plans, create two demo plans as POST /api/meal-plans would.
 async function seedMealPlans() {
   if (await MealPlan.exists({})) return;
   const demo = await User.findOne({ email: 'demo@qualityfood.lv' });
@@ -156,8 +194,8 @@ async function seedMealPlans() {
   if (target.error) return;
 
   const names = [...new Set(demoMealPlans.flatMap((plan) => plan.meals.flatMap((meal) => meal.ingredients.map(([name]) => name))))];
-  const products = await FoodItem.find({ type: 'food-item', name: { $in: names } }).lean();
-  // validateMealPlan sagaida lietotāja produktu sarakstu; demo ēdienkartēm daudzums nav ierobežots
+  const products = await FoodItem.find({ type: 'food-item', verified: { $ne: false }, name: { $in: names } }).lean();
+  // validateMealPlan expects a user product list; demo meal plans have no quantity limit.
   const available = products.map((product) => ({
     foodItemId: product.id, name: product.name, grams: Infinity,
     kcal_100g: product.kcal_100g, protein_100g: product.protein_100g,
@@ -176,7 +214,7 @@ async function seedMealPlans() {
     };
     const checked = validateMealPlan(raw, available, target);
     if (!checked.ok) {
-      console.warn(`Demo ēdienkarte izlaista: ${checked.error}`);
+      console.warn(`Skipped demo meal plan: ${checked.error}`);
       continue;
     }
     const plan = sanitizePlan(await withAnalysis(checked.plan));
@@ -184,7 +222,7 @@ async function seedMealPlans() {
     await recordPlanRecipes(plan, demo._id);
     saved += 1;
   }
-  if (saved) console.log(`Demo lietotājam saglabātas ${saved} ēdienkartes`);
+  if (saved) console.log(`Saved ${saved} meal plans for the demo user.`);
 }
 
 module.exports = { seedMealPlans, seedProducts, seedUsers };

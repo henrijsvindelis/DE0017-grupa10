@@ -40,7 +40,7 @@ async function backfillRecipeIngredients() {
     await FoodItem.updateOne({ id: recipe.id }, { $set: { ingredientIds: ids } });
     updated += 1;
   }
-  if (updated) console.log(`Receptēm aizpildītas sastāvdaļas: ${updated}`);
+  if (updated) console.log(`Backfilled ingredient IDs for ${updated} recipes.`);
 }
 
 // Saglabātās ēdienkartes ēdienreizes kļūst par receptēm; popularitāte = unikālo lietotāju skaits
@@ -50,6 +50,18 @@ async function recordPlanRecipes(plan, userId) {
     const steps = (meal.steps || []).filter(Boolean);
     if (!name || !steps.length) continue;
     const ingredientIds = mealIngredientIds(meal);
+    const ingredientNames = [...new Set((meal.ingredients || [])
+      .map((ingredient) => String(ingredient?.name || '').trim())
+      .filter(Boolean))];
+    const privateIngredients = await FoodItem.exists({
+      type: 'food-item',
+      verified: false,
+      $or: [
+        { id: { $in: ingredientIds } },
+        { name: { $in: ingredientNames } }
+      ]
+    });
+    if (privateIngredients) continue;
 
     if (await FoodItem.exists(recipeNameFilter(name))) {
       if (userId) await updateRecipeSavers(name, userId, true);
@@ -95,7 +107,7 @@ async function importSavedPlanRecipes() {
   await FoodItem.updateMany({ type: 'recipe' }, { $set: { savedBy: [], saves: 0 } });
   const plans = await MealPlan.find({}).sort({ createdAt: 1 }).lean();
   for (const doc of plans) await recordPlanRecipes(doc.plan, doc.user);
-  console.log(`Recepšu popularitāte pārrēķināta no ${plans.length} saglabātām ēdienkartēm`);
+  console.log(`Recalculated recipe popularity from ${plans.length} saved meal plans.`);
 }
 
 module.exports = { backfillRecipeIngredients, forgetPlanRecipes, importSavedPlanRecipes, recordPlanRecipes };

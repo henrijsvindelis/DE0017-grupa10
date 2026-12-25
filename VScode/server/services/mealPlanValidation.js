@@ -9,7 +9,7 @@ function wordStem(word) {
   return word;
 }
 
-// Vai produkts minēts tekstā: jāatrod visu nosaukuma vārdu saknes (citādi "Vistas ola" sakristu ar "Vistas fileja")
+// Match every product-name stem so distinct Latvian product names do not collide.
 function mentionsProduct(text, name) {
   const words = normalizeText(name).replace(/\(.*?\)/g, ' ').split(/[^\p{L}]+/u).filter((word) => word.length >= 3);
   return words.length > 0 && words.every((word) => text.includes(wordStem(word)));
@@ -36,16 +36,16 @@ function validateMealPlan(raw, pantry, target, { vegetarian = false } = {}) {
   for (const meal of Array.isArray(raw?.meals) ? raw.meals : []) {
     const type = normalizeMealType(meal?.type);
     if (!type) {
-      console.warn('Izlaista ēdienreize ar nezināmu tipu:', meal?.type);
+      console.warn('Skipped meal with an unknown type:', meal?.type);
       continue;
     }
     const ingredients = [];
     for (const item of Array.isArray(meal.ingredients) ? meal.ingredients : []) {
       const product = byId.get(String(item?.id)) || byName.get(normalizeText(item?.name));
       const grams = Math.round(Number(item?.grams));
-      if (!product) return { ok: false, error: 'MI izmantoja produktu, kura nav sarakstā.' };
+      if (!product) return { ok: false, error: 'The plan used a product outside the allowed product list.' };
       if (vegetarian && product.vegetarian === false) {
-        return { ok: false, error: `MI izmantoja produktu "${product.name}", kas nav veģetārs.` };
+        return { ok: false, error: `The AI used "${product.name}", which is not vegetarian.` };
       }
       if (!Number.isFinite(grams) || grams <= 0) continue;
       used.set(product.foodItemId, (used.get(product.foodItemId) || 0) + grams);
@@ -58,7 +58,7 @@ function validateMealPlan(raw, pantry, target, { vegetarian = false } = {}) {
       });
     }
     if (!ingredients.length) {
-      console.warn('Izlaista ēdienreize bez sastāvdaļām:', meal?.name);
+      console.warn('Skipped a meal with no ingredients:', meal?.name);
       continue;
     }
     const steps = Array.isArray(meal.steps) ? meal.steps.map(String) : String(meal.steps || '').split('\n');
@@ -67,7 +67,7 @@ function validateMealPlan(raw, pantry, target, { vegetarian = false } = {}) {
     const mealText = normalizeText([name, ...steps].join(' '));
     const listed = new Set(ingredients.map((i) => i.foodItemId));
     const missing = pantry.find((p) => !listed.has(p.foodItemId) && mentionsProduct(mealText, p.name));
-    if (missing) warnings.push(`"${missing.name}" minēts receptē "${name}", bet nav sastāvdaļās.`);
+    if (missing) warnings.push(`"${missing.name}" is mentioned in "${name}" but is not listed as an ingredient.`);
 
     meals.push({
       type,
@@ -82,10 +82,10 @@ function validateMealPlan(raw, pantry, target, { vegetarian = false } = {}) {
 
   for (const [id, grams] of used) {
     if (grams > byId.get(id).grams) {
-      return { ok: false, error: `MI izmantoja vairāk produkta "${byId.get(id).name}" nekā ir pieejams.` };
+      return { ok: false, error: `The AI used more "${byId.get(id).name}" than is available.` };
     }
   }
-  if (!meals.length) return { ok: false, error: 'MI neizveidoja nevienu derīgu ēdienreizi.' };
+  if (!meals.length) return { ok: false, error: 'The AI did not create any valid meals.' };
 
   const totalKcal = meals.reduce((sum, m) => sum + m.kcal, 0);
   const coveredTypes = new Set(meals.map((m) => m.type));
@@ -105,6 +105,19 @@ function validateMealPlan(raw, pantry, target, { vegetarian = false } = {}) {
 }
 
 function sanitizePlan(plan) {
+  const sanitizeComparison = (comparison) => ({
+    selectedMethod: ['ai', 'variety'].includes(comparison.selectedMethod) ? comparison.selectedMethod : 'algorithm',
+    algorithmScore: comparison.algorithmScore === null || comparison.algorithmScore === undefined
+      ? null
+      : Number.isFinite(Number(comparison.algorithmScore)) ? Number(comparison.algorithmScore) : null,
+    varietyScore: comparison.varietyScore === null || comparison.varietyScore === undefined
+      ? null
+      : Number.isFinite(Number(comparison.varietyScore)) ? Number(comparison.varietyScore) : null,
+    aiScore: comparison.aiScore === null || comparison.aiScore === undefined
+      ? null
+      : Number.isFinite(Number(comparison.aiScore)) ? Number(comparison.aiScore) : null,
+    explanation: String(comparison.explanation || '').slice(0, 300)
+  });
   const cleanMeal = (meal) => ({
     type: mealTypes.includes(meal?.type) ? meal.type : 'snack',
     ...(Number.isInteger(Number(meal?.day)) ? { day: Number(meal.day) } : {}),
@@ -129,7 +142,10 @@ function sanitizePlan(plan) {
     target: { dailyKcal: Number(plan?.target?.dailyKcal) || 0 },
     note: String(plan?.note || '').slice(0, 300),
     ...(plan?.incomplete === true ? { incomplete: true } : {}),
-    ...(plan?.analysis ? { analysis: sanitizeAnalysis(plan.analysis) } : {})
+    ...(plan?.analysis ? { analysis: sanitizeAnalysis(plan.analysis) } : {}),
+    ...(plan?.comparison && typeof plan.comparison === 'object'
+      ? { comparison: sanitizeComparison(plan.comparison) }
+      : {})
   };
   if (plan?.mode === 'weekly') {
     sanitized.budgetEur = Number(plan.budgetEur) || 0;
@@ -139,7 +155,8 @@ function sanitizePlan(plan) {
     sanitized.days = (Array.isArray(plan.days) ? plan.days : []).slice(0, 7).map((day) => ({
       day: Number(day.day) || 0,
       totalKcal: Number(day.totalKcal) || 0,
-      meals: (Array.isArray(day.meals) ? day.meals : []).slice(0, 4).map(cleanMeal)
+      meals: (Array.isArray(day.meals) ? day.meals : []).slice(0, 4).map(cleanMeal),
+      ...(day.analysis ? { analysis: sanitizeAnalysis(day.analysis) } : {})
     }));
     sanitized.shoppingList = (Array.isArray(plan.shoppingList) ? plan.shoppingList : []).slice(0, 100).map((item) => ({
       foodItemId: String(item.foodItemId || ''),
@@ -148,14 +165,6 @@ function sanitizePlan(plan) {
       priceEurPerKg: Number(item.priceEurPerKg) || 0,
       costEur: Number(item.costEur) || 0
     }));
-    if (plan.comparison && typeof plan.comparison === 'object') {
-      sanitized.comparison = {
-        selectedMethod: plan.comparison.selectedMethod === 'ai' ? 'ai' : 'algorithm',
-        algorithmScore: Number(plan.comparison.algorithmScore) || 0,
-        aiScore: Number.isFinite(Number(plan.comparison.aiScore)) ? Number(plan.comparison.aiScore) : null,
-        explanation: String(plan.comparison.explanation || '').slice(0, 300)
-      };
-    }
   }
   return sanitized;
 }

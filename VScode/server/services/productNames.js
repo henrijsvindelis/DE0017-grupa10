@@ -34,12 +34,12 @@ function wordProblem(word) {
   const letters = word.normalize('NFC');
   if (letters.length < 3) return null;
   const folded = foldName(letters);
-  if (/(.)\1\1/u.test(letters)) return 'atkārtoti burti';
-  if (/(.{2,3})\1\1/u.test(folded)) return 'atkārtots fragments';
-  if (![...folded].some((char) => vowels.includes(char))) return 'nav patskaņu';
-  if (new RegExp(`[^${vowels}]{5,}`, 'u').test(folded)) return 'pārāk daudz līdzskaņu pēc kārtas';
-  if (isKeyboardSequence(folded)) return 'tastatūras burtu virkne';
-  if (letters.length >= 6 && new Set(folded).size <= 2) return 'pārāk maz dažādu burtu';
+  if (/(.)\1\1/u.test(letters)) return 'repeated letters';
+  if (/(.{2,3})\1\1/u.test(folded)) return 'repeated sequence';
+  if (![...folded].some((char) => vowels.includes(char))) return 'no vowels';
+  if (new RegExp(`[^${vowels}]{5,}`, 'u').test(folded)) return 'too many consecutive consonants';
+  if (isKeyboardSequence(folded)) return 'keyboard sequence';
+  if (letters.length >= 6 && new Set(folded).size <= 2) return 'too few distinct letters';
   return null;
 }
 
@@ -47,13 +47,13 @@ function wordProblem(word) {
 function productNameError(name) {
   const cleaned = cleanProductName(name);
   if (!/^[\p{L}\d\s%().,'\-/&+]+$/u.test(cleaned)) {
-    return 'Produkta nosaukumā drīkst būt burti, cipari, atstarpes un zīmes % ( ) . , - / & +';
+    return 'Product names may contain letters, numbers, spaces, and these characters: % ( ) . , - / & +.';
   }
   const letters = cleaned.match(/\p{L}/gu) || [];
-  if (letters.length < 2) return 'Produkta nosaukumā jābūt vismaz 2 burtiem.';
+  if (letters.length < 2) return 'Product names must contain at least 2 letters.';
   for (const word of cleaned.match(/\p{L}+/gu)) {
     const problem = wordProblem(word);
-    if (problem) return `"${cleaned}" neizskatās pēc produkta nosaukuma (${problem}). Pārbaudi, vai nosaukums ir uzrakstīts pareizi.`;
+    if (problem) return `"${cleaned}" does not look like a product name (${problem}). Check that it is spelled correctly.`;
   }
   return null;
 }

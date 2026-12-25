@@ -32,7 +32,7 @@ function chooseProducts(products, vegetarian, allergens) {
     fats: best(allowed.filter((p) => p.category === 'fats'), 1)
   };
   if (!groups.grains.length || groups.vegetables.length < 2 || !groups.fruits.length || !groups.dairy.length || !groups.proteins.length) {
-    return { error: 'Ar izvēlēto uztura veidu un alergēnu ierobežojumiem produktu katalogā nepietiek produktu pilnai nedēļai. Noņem kādu ierobežojumu vai sazinies ar administratoru.' };
+    return { error: 'The catalogue does not contain enough products for a full week with the selected diet and allergen restrictions. Remove a restriction or contact an administrator.' };
   }
   const unique = new Map();
   Object.values(groups).flat().forEach((p) => unique.set(p.id, p));
@@ -44,14 +44,18 @@ function makeIngredient(product, grams) {
     kcal: round(product.kcal_100g * grams / 100), protein: round(product.protein_100g * grams / 100, 1),
     fat: round(product.fat_100g * grams / 100, 1), carbohydrates: round(product.carbohydrates_100g * grams / 100, 1) };
 }
-function buildAlgorithmPlan(groups, target) {
+function buildWeeklyAlgorithmPlan(groups, target, varietyFirst) {
   const days = [];
   const allProducts = Object.values(groups).flat();
   for (let d = 0; d < 7; d += 1) {
-    const g1 = groups.grains[d % groups.grains.length], g2 = groups.grains[(d + 1) % groups.grains.length];
-    const p1 = groups.proteins[d % groups.proteins.length], p2 = groups.proteins[(d + 1) % groups.proteins.length];
-    const v1 = groups.vegetables[d % groups.vegetables.length], v2 = groups.vegetables[(d + 1) % groups.vegetables.length];
-    const fruit = groups.fruits[d % groups.fruits.length], dairy = groups.dairy[d % groups.dairy.length];
+    const g1 = groups.grains[(varietyFirst ? d + Math.floor(d / 2) : d) % groups.grains.length];
+    const g2 = groups.grains[(varietyFirst ? Math.floor(d / 2) : d + 1) % groups.grains.length];
+    const p1 = groups.proteins[d % groups.proteins.length];
+    const p2 = groups.proteins[(varietyFirst ? Math.floor(d / 2) + 1 : d + 1) % groups.proteins.length];
+    const v1 = groups.vegetables[d % groups.vegetables.length];
+    const v2 = groups.vegetables[(varietyFirst ? d + 2 : d + 1) % groups.vegetables.length];
+    const fruit = groups.fruits[(varietyFirst ? Math.floor(d / 2) : d) % groups.fruits.length];
+    const dairy = groups.dairy[(varietyFirst ? d + 1 : d) % groups.dairy.length];
     const rawMeals = [
       { type: 'breakfast', name: `${g1.name} putra ar ${dairy.name} un ${fruit.name}`, parts: [[g1, 75], [dairy, 180], [fruit, 100]], steps: ['Sagatavo graudaugu putru atbilstoši produkta pagatavošanas norādēm.', `Pievieno ${dairy.name.toLocaleLowerCase('lv')} un sagrieztus ${fruit.name.toLocaleLowerCase('lv')}.`] },
       { type: 'lunch', name: `${p1.name} ar ${g2.name} un ${v1.name}`, parts: [[p1, 140], [g2, 75], [v1, 150]], steps: [`Pagatavo ${g2.name.toLocaleLowerCase('lv')} līdz mīksti.`, `Termiski apstrādā ${p1.name.toLocaleLowerCase('lv')} un pasniedz ar ${v1.name.toLocaleLowerCase('lv')}.`] },
@@ -70,14 +74,27 @@ function buildAlgorithmPlan(groups, target) {
     }
     day.totalKcal = day.meals.reduce((s, m) => s + m.kcal, 0);
   }
-  return { days, note: 'Izveidots ar deterministisku produktu atlases un porciju optimizācijas algoritmu.' };
+  return {
+    days,
+    note: varietyFirst
+      ? 'Izveidots ar daudzveidības algoritmu, kas maina sastāvdaļu kombinācijas visas nedēļas garumā.'
+      : 'Izveidots ar deterministisku produktu atlases un porciju optimizācijas algoritmu.'
+  };
+}
+
+function buildAlgorithmPlan(groups, target) {
+  return buildWeeklyAlgorithmPlan(groups, target, false);
+}
+
+function buildVarietyAlgorithmPlan(groups, target) {
+  return buildWeeklyAlgorithmPlan(groups, target, true);
 }
 function evaluatePlan(raw, products, budget, target, vegetarian, allergens, method) {
-  if (!Array.isArray(raw?.days) || raw.days.length !== 7) return { ok: false, error: 'Plānā nav tieši 7 dienas.' };
+  if (!Array.isArray(raw?.days) || raw.days.length !== 7) return { ok: false, error: 'The plan must contain exactly 7 days.' };
   const byId = new Map(products.map((p) => [p.id, p])), used = new Map(), days = [];
   for (let d = 1; d <= 7; d += 1) {
     const source = raw.days.find((day) => Number(day.day) === d);
-    if (!source || !Array.isArray(source.meals)) return { ok: false, error: `Trūkst ${d}. dienas ēdienreižu.` };
+    if (!source || !Array.isArray(source.meals)) return { ok: false, error: `Meals are missing for day ${d}.` };
     const meals = [];
     for (const sourceMeal of source.meals) {
       const type = String(sourceMeal?.type || '').toLowerCase();
@@ -86,7 +103,7 @@ function evaluatePlan(raw, products, budget, target, vegetarian, allergens, meth
       for (const item of Array.isArray(sourceMeal.ingredients) ? sourceMeal.ingredients : []) {
         const product = byId.get(String(item?.id || item?.foodItemId || '')), grams = Math.round(Number(item?.grams));
         if (!product || !Number.isFinite(grams) || grams <= 0) continue;
-        if ((vegetarian && product.vegetarian === false) || productAllergens(product).some((tag) => allergens.includes(tag))) return { ok: false, error: `Produkts "${product.name}" neatbilst uztura ierobežojumiem.` };
+        if ((vegetarian && product.vegetarian === false) || productAllergens(product).some((tag) => allergens.includes(tag))) return { ok: false, error: `Product "${product.name}" does not meet the selected dietary restrictions.` };
         used.set(product.id, (used.get(product.id) || 0) + grams);
         ingredients.push(makeIngredient(product, grams));
       }
@@ -95,18 +112,18 @@ function evaluatePlan(raw, products, budget, target, vegetarian, allergens, meth
       meals.push({ type, name: String(sourceMeal.name || 'Ēdiens').slice(0, 100), steps, ingredients,
         kcal: ingredients.reduce((s, i) => s + i.kcal, 0), protein: round(ingredients.reduce((s, i) => s + i.protein, 0), 1) });
     }
-    if (mealTypes.some((type) => !meals.some((m) => m.type === type))) return { ok: false, error: `${d}. dienā trūkst kādas no 4 ēdienreizēm.` };
+    if (mealTypes.some((type) => !meals.some((m) => m.type === type))) return { ok: false, error: `Day ${d} is missing one or more of the four required meals.` };
     days.push({ day: d, meals, totalKcal: meals.reduce((s, m) => s + m.kcal, 0) });
   }
   const shoppingList = []; let totalCost = 0;
   for (const [id, grams] of used) {
     const p = byId.get(id), price = Number(p.price_eur_per_kg);
-    if (!Number.isFinite(price) || price <= 0) return { ok: false, error: `Produktam ${p.name} nav derīgas cenas.` };
+    if (!Number.isFinite(price) || price <= 0) return { ok: false, error: `Product "${p.name}" has no valid price.` };
     const cost = price * grams / 1000; totalCost += cost;
     shoppingList.push({ foodItemId: id, name: p.name, grams, priceEurPerKg: price, costEur: round(cost, 2) });
   }
   totalCost = round(totalCost, 2);
-  if (totalCost > budget + 0.005) return { ok: false, error: `Plāna izmaksas ${totalCost.toFixed(2)} EUR pārsniedz budžetu.` };
+  if (totalCost > budget + 0.005) return { ok: false, error: `The plan costs €${totalCost.toFixed(2)}, which exceeds the budget.` };
   const meals = days.flatMap((day) => day.meals.map((m) => ({ ...m, day: day.day })));
   const avgKcal = days.reduce((s, d) => s + d.totalKcal, 0) / 7;
   const kcalDeviation = days.reduce((sum, day) => sum + Math.abs(day.totalKcal - target.dailyKcal) / target.dailyKcal, 0) / 7;
@@ -122,6 +139,9 @@ function evaluatePlan(raw, products, budget, target, vegetarian, allergens, meth
 function buildWeeklyComparisonPrompt(target, products, budget, vegetarian, allergens) {
   const catalog = products.map((p) => ({ id: p.id, name: p.name, category: p.category, gramsAvailable: p.weeklyGrams,
     kcal_100g: p.kcal_100g, protein_100g: p.protein_100g, price_eur_per_kg: p.price_eur_per_kg }));
-  return `Tu esi uztura plānotājs Latvijā. Izveido 7 dienu ēdienkarti latviešu valodā, izmantojot TIKAI zemāk dotos iepērkamos produktus un nepārsniedzot katra produkta gramsAvailable. Budžets ir ${budget.toFixed(2)} EUR. Dienas mērķis ${target.dailyKcal} kcal un ${target.proteinGrams} g olbaltumvielu. Veģetārs: ${vegetarian ? 'jā' : 'nē'}. Izslēgtie alergēni: ${allergens.join(', ') || 'nav'}. Produktu katalogs: ${JSON.stringify(catalog)}. Katrai dienai vajag tieši breakfast, lunch, dinner, snack. Plāno daudzveidīgi, izmanto produktu atkārtotu lietošanu un neizdomā produktus. Katrā sastāvdaļā norādi id un gramus. Kalorijas dienā centies turēt ±15% robežās no mērķa. Atbildi tikai JSON: {"days":[{"day":1,"meals":[{"type":"breakfast","name":"...","steps":["..."],"ingredients":[{"id":"...","grams":100}]}]}],"note":"..."}`;
+  return `Tu esi uztura plānotājs. Izveido pilnu 7 dienu ēdienkarti, izmantojot TIKAI zemāk norādītos pērkamos produktus un nepārsniedzot katra produkta gramsAvailable. Ēdienu nosaukumus, pagatavošanas soļus un piezīmes raksti latviešu valodā; produktu nosaukumus saglabā precīzi tādus, kādi tie norādīti katalogā. Nedēļas budžets: ${budget.toFixed(2)} EUR. Dienas mērķis: ${target.dailyKcal} kcal un aptuveni ${target.proteinGrams} g olbaltumvielu. Veģetārs uzturs: ${vegetarian ? 'jā' : 'nē'}. Izslēgtie alergēni: ${allergens.join(', ') || 'nav'}. Katalogs: ${JSON.stringify(catalog)}. Katrā dienā iekļauj tieši breakfast, lunch, dinner un snack. Plāno daudzveidīgi, atkārtoti izmanto produktus, lai iekļautos budžetā un mazinātu atlikumus. Izmanto tikai katalogā norādītos produktus un katrai sastāvdaļai norādi precīzu ID un gramus. Dienas kalorijas centies turēt ±15% robežās no mērķa. Atbildi tikai JSON formātā: {"days":[{"day":1,"meals":[{"type":"breakfast","name":"...","steps":["..."],"ingredients":[{"id":"...","grams":100}]}]}],"note":"..."}`;
 }
-module.exports = { allergenLabels, productAllergens, chooseProducts, buildAlgorithmPlan, evaluatePlan, buildWeeklyComparisonPrompt };
+module.exports = {
+  allergenLabels, productAllergens, chooseProducts, buildAlgorithmPlan,
+  buildVarietyAlgorithmPlan, evaluatePlan, buildWeeklyComparisonPrompt
+};

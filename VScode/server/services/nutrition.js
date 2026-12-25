@@ -49,16 +49,16 @@ function parseNutrition(input) {
   const values = {};
   for (const field of nutritionFields) {
     const value = Number(input?.[field]);
-    if (!Number.isFinite(value) || value < 0) return { error: 'Uzturvērtībai jābūt skaitļiem, kas nav mazāki par 0.' };
+      if (!Number.isFinite(value) || value < 0) return { error: 'Nutrition values must be numbers greater than or equal to 0.' };
     values[field] = Math.round(value * 10) / 10;
   }
-  if (values.kcal_100g > 900) return { error: 'Kalorijas uz 100 g nevar būt vairāk par 900.' };
+  if (values.kcal_100g > 900) return { error: 'Calories per 100 g cannot exceed 900.' };
   if (values.protein_100g + values.fat_100g + values.carbohydrates_100g > 101) {
-    return { error: 'Olbaltumvielas, tauki un ogļhidrāti kopā nevar pārsniegt 100 g uz 100 g.' };
+    return { error: 'Protein, fat, and carbohydrates combined cannot exceed 100 g per 100 g.' };
   }
   const calculated = 4 * values.protein_100g + 4 * values.carbohydrates_100g + 9 * values.fat_100g;
   if (Math.abs(values.kcal_100g - calculated) > Math.max(40, values.kcal_100g * 0.35)) {
-    return { error: `Kalorijas (${values.kcal_100g}) nesakrīt ar olbaltumvielām, taukiem un ogļhidrātiem (~${Math.round(calculated)} kcal). Pārbaudi vērtības uz iepakojuma.` };
+    return { error: `Calories (${values.kcal_100g}) do not match the protein, fat, and carbohydrate values (about ${Math.round(calculated)} kcal). Check the package values.` };
   }
   return { values };
 }
@@ -72,7 +72,7 @@ function dailyNorms() {
     const seed = JSON.parse(fs.readFileSync(seedProductsFile, 'utf8'));
     dailyNormsCache = seed.dailyNorms || null;
   } catch (error) {
-    console.warn(`Dienas normas nav nolasāmas: ${error.message}`);
+    console.warn(`Unable to load daily nutrition norms: ${error.message}`);
     dailyNormsCache = null;
   }
   return dailyNormsCache;
@@ -103,15 +103,8 @@ function nutrientShares(ingredients, productsById, field, norms) {
   return { items, partial };
 }
 
-// Ēdienkartes analīze no datubāzes vērtībām: makroelementi, vitamīni, minerālvielas un aptuvenās izmaksas
-async function analyzePlan(meals) {
+function analyzeMeals(meals, productsById) {
   const ingredients = meals.flatMap((meal) => meal.ingredients || []);
-  const products = await FoodItem.find(
-    { id: { $in: [...new Set(ingredients.map((i) => i.foodItemId))] } },
-    { id: 1, vitamins: 1, minerals: 1, price_eur_per_kg: 1 }
-  ).lean();
-  const productsById = new Map(products.map((p) => [p.id, p]));
-
   const grams = (field) => round(ingredients.reduce((sum, i) => sum + (Number(i[field]) || 0), 0), 1);
   const protein = grams('protein');
   const fat = grams('fat');
@@ -151,6 +144,25 @@ async function analyzePlan(meals) {
   };
 }
 
+async function analyzeMealGroups(mealGroups) {
+  const ingredients = mealGroups.flatMap((meals) => meals.flatMap((meal) => meal.ingredients || []));
+  const products = await FoodItem.find(
+    { id: { $in: [...new Set(ingredients.map((i) => i.foodItemId))] } },
+    { id: 1, vitamins: 1, minerals: 1, price_eur_per_kg: 1 }
+  ).lean();
+  const productsById = new Map(products.map((p) => [p.id, p]));
+  return mealGroups.map((meals) => analyzeMeals(meals, productsById));
+}
+
+// Ēdienkartes analīze no datubāzes vērtībām: makroelementi, vitamīni, minerālvielas un aptuvenās izmaksas
+async function analyzePlan(meals) {
+  return (await analyzeMealGroups([meals]))[0];
+}
+
+async function analyzePlanDays(days) {
+  return analyzeMealGroups(days.map((day) => day.meals || []));
+}
+
 // Saglabājot pieņem tikai zināmos analīzes laukus kā skaitļus
 function sanitizeAnalysis(analysis) {
   if (!analysis || typeof analysis !== 'object') return undefined;
@@ -179,9 +191,19 @@ async function withAnalysis(plan) {
   try {
     return { ...plan, analysis: await analyzePlan(plan.meals) };
   } catch (error) {
-    console.error(`Ēdienkartes analīze neizdevās: ${error.message}`);
+    console.error(`Daily meal analysis failed: ${error.message}`);
     return plan;
   }
 }
 
-module.exports = { calculateNutritionTarget, nutritionFields, parseNutrition, sanitizeAnalysis, withAnalysis };
+async function withDayAnalysis(days) {
+  try {
+    const analyses = await analyzePlanDays(days);
+    return days.map((day, index) => ({ ...day, analysis: analyses[index] }));
+  } catch (error) {
+    console.error(`Weekly meal analysis failed: ${error.message}`);
+    return days;
+  }
+}
+
+module.exports = { calculateNutritionTarget, nutritionFields, parseNutrition, sanitizeAnalysis, withAnalysis, withDayAnalysis };

@@ -1,8 +1,11 @@
 const express = require('express');
 
 const { escapeRegex } = require('../utils');
+const { products: defaultProducts } = require('../../seed/products.json');
 const { loadPantry } = require('../services/pantry');
-const { cleanProductName, findSameProduct, findSimilarProduct, productNameError } = require('../services/productNames');
+const { cleanProductName, findSameProduct, findSimilarProduct, foldName, productNameError } = require('../services/productNames');
+const { seedProducts } = require('../services/seed');
+const { visibleFoodItemFilter } = require('../services/foodItemVisibility');
 const { nutritionFields, parseNutrition } = require('../services/nutrition');
 const Pantry = require('../models/Pantry');
 const FoodItem = require('../models/FoodItem');
@@ -15,10 +18,37 @@ router.get('/api/pantry', requireUser, asyncRoute(async (request, response) => {
   return response.json({ pantry: await loadPantry(request.user._id) });
 }));
 
+router.post('/api/pantry/demo-products', requireUser, asyncRoute(async (request, response) => {
+  await seedProducts();
+  const defaultNames = new Set(defaultProducts.map((product) => foldName(product.name)));
+  const products = await FoodItem.find({ type: 'food-item', verified: { $ne: false } }, { id: 1, name: 1 }).lean();
+  const byName = new Map();
+  for (const product of products) {
+    const name = foldName(product.name);
+    if (defaultNames.has(name) && !byName.has(name)) byName.set(name, product);
+  }
+  if (byName.size !== defaultProducts.length) {
+    return response.status(503).json({ error: 'Default products are still loading. Please try again shortly.' });
+  }
+
+  const result = await Pantry.bulkWrite(defaultProducts.map((product) => ({
+    updateOne: {
+      filter: { user: request.user._id, foodItemId: byName.get(foldName(product.name)).id },
+      update: { $setOnInsert: { grams: 0 } },
+      upsert: true
+    }
+  })));
+  return response.json({
+    pantry: await loadPantry(request.user._id),
+    added: result.upsertedCount
+  });
+}));
+
 router.post('/api/pantry', requireUser, asyncRoute(async (request, response) => {
+  const productFilter = { type: 'food-item', ...visibleFoodItemFilter(request.user._id) };
   const grams = Number(request.body.grams);
-  if (!Number.isFinite(grams) || grams < 1 || grams > 100000) {
-    return response.status(400).json({ error: 'Daudzumam jābūt no 1 g līdz 100 kg.' });
+  if (!Number.isFinite(grams) || grams < 0 || grams > 100000) {
+    return response.status(400).json({ error: 'Quantity must be between 0 g and 100 kg.' });
   }
 
   let nutrition = null;
@@ -31,17 +61,21 @@ router.post('/api/pantry', requireUser, asyncRoute(async (request, response) => 
   const name = cleanProductName(request.body.name);
   let product = null;
   if (request.body.foodItemId) {
-    product = await FoodItem.findOne({ id: String(request.body.foodItemId), type: 'food-item' }).lean();
+    product = await FoodItem.findOne({ ...productFilter, id: String(request.body.foodItemId) }).lean();
   }
   if (!product && name) {
-    product = await FoodItem.findOne({ type: 'food-item', name: { $regex: `^${escapeRegex(name)}$`, $options: 'i' } }).lean();
+    product = await FoodItem.findOne({
+      ...productFilter,
+      name: { $regex: `^${escapeRegex(name)}$`, $options: 'i' }
+    }).sort({ verified: -1 }).lean();
   }
   if (!product && name) {
     // "kartupeli" = "Kartupeļi": atšķiras tikai garumzīmes, lielie burti vai atstarpes
-    const existing = await FoodItem.find({ type: 'food-item' }, { id: 1, name: 1 }).lean();
+    const existing = await FoodItem.find(productFilter, { id: 1, name: 1, verified: 1 })
+      .sort({ verified: -1 }).lean();
     const same = findSameProduct(name, existing);
     if (same) {
-      product = await FoodItem.findOne({ id: same.id }).lean();
+      product = await FoodItem.findOne({ ...productFilter, id: same.id }).lean();
     } else {
       const nameError = productNameError(name);
       if (nameError) return response.status(400).json({ error: nameError });
@@ -49,16 +83,15 @@ router.post('/api/pantry', requireUser, asyncRoute(async (request, response) => 
       const similar = request.body.confirmNew === true ? null : findSimilarProduct(name, existing);
       if (similar) {
         return response.status(409).json({
-          error: `Vai domāji "${similar.name}"?`,
+          error: `Did you mean "${similar.name}"?`,
           suggestion: { id: similar.id, name: similar.name }
         });
       }
     }
   }
   if (!product) {
-    if (!name) return response.status(400).json({ error: 'Ievadi produkta nosaukumu.' });
-    if (!nutrition) return response.status(400).json({ error: 'Jaunam produktam norādi uzturvērtību uz 100 g.' });
-    // Jauns nosaukums nonāk kopīgajā datubāzē kā nepārbaudīts produkts
+    if (!name) return response.status(400).json({ error: 'Enter a product name.' });
+    if (!nutrition) return response.status(400).json({ error: 'Enter the new product nutrition values per 100 g.' });
     const created = await FoodItem.create({
       type: 'food-item', name, ...nutrition, verified: false, source: 'user', createdBy: request.user._id
     });
@@ -74,14 +107,29 @@ router.post('/api/pantry', requireUser, asyncRoute(async (request, response) => 
 
 router.patch('/api/pantry/:foodItemId', requireUser, asyncRoute(async (request, response) => {
   const grams = Number(request.body.grams);
-  if (!Number.isFinite(grams) || grams < 1 || grams > 100000) {
-    return response.status(400).json({ error: 'Daudzumam jābūt no 1 g līdz 100 kg.' });
+  if (!Number.isFinite(grams) || grams < 0 || grams > 100000) {
+    return response.status(400).json({ error: 'Quantity must be between 0 g and 100 kg.' });
   }
   const result = await Pantry.updateOne(
     { user: request.user._id, foodItemId: request.params.foodItemId },
     { $set: { grams: Math.round(grams) } }
   );
-  if (!result.matchedCount) return response.status(404).json({ error: 'Produkts nav tavā sarakstā.' });
+  if (!result.matchedCount) return response.status(404).json({ error: 'Product not found in your list.' });
+  return response.json({ pantry: await loadPantry(request.user._id) });
+}));
+
+router.post('/api/pantry/:foodItemId/add-100g', requireUser, asyncRoute(async (request, response) => {
+  const filter = {
+    user: request.user._id,
+    foodItemId: request.params.foodItemId,
+    grams: { $lte: 99900 }
+  };
+  const result = await Pantry.updateOne(filter, { $inc: { grams: 100 } });
+  if (!result.matchedCount) {
+    const exists = await Pantry.exists({ user: request.user._id, foodItemId: request.params.foodItemId });
+    if (!exists) return response.status(404).json({ error: 'Product not found in your list.' });
+    return response.status(400).json({ error: 'Quantity cannot exceed 100 kg.' });
+  }
   return response.json({ pantry: await loadPantry(request.user._id) });
 }));
 

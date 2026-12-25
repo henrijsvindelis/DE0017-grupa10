@@ -23,6 +23,29 @@ router.get('/api/food-items', async (request, response) => {
     const filter = { type };
     const query = String(request.query.q || '').trim().slice(0, 50);
     if (query) filter.name = { $regex: escapeRegex(query), $options: 'i' };
+    if (type === 'food-item') {
+      filter.verified = { $ne: false };
+    } else {
+      const privateProducts = await FoodItem.find(
+        { type: 'food-item', verified: false },
+        { id: 1, name: 1 }
+      ).lean();
+      if (privateProducts.length) {
+        filter.$and = [{
+          $or: [
+            { ingredientIds: { $exists: true, $nin: privateProducts.map((product) => product.id) } },
+            {
+              $and: [
+                { ingredientIds: { $exists: false } },
+                ...privateProducts.map((product) => ({
+                  description: { $not: new RegExp(escapeRegex(product.name), 'i') }
+                }))
+              ]
+            }
+          ]
+        }];
+      }
+    }
     const vegetarianOnly = request.query.vegetarian === 'true';
 
     let items;
@@ -58,6 +81,7 @@ router.get('/api/food-items', async (request, response) => {
       if (item.type === 'food-item') {
         Object.assign(savedItem, {
           kcal_100g: item.kcal_100g,
+          kj_100g: item.kj_100g,
           protein_100g: item.protein_100g,
           fat_100g: item.fat_100g,
           carbohydrates_100g: item.carbohydrates_100g,
