@@ -109,7 +109,7 @@ classDiagram
 | Receptes sastāvdaļa | Saista recepti ar produktu un norāda daudzumu gramos | 1.2 (Kaloriju rēķināšana) |
 | Produkts | Pamatprodukts ar uzturvērtību uz 100 g | 1.2 (Kaloriju rēķināšana) |
 | Birka | Marķējums filtrēšanai (piem., veģetārs), kas tiek izmantots gan receptēm, gan klienta preferencēm | 1.5 (Filtrēšana) |
-| Analīzes sesija | Klienta pieteikums dzīvesveida analīzei pie nutriciologa; rezultātā var tikt ieteikts plāns | 1.4 (Dzīvesveida analīze) |
+| Analīzes sesija | Automātisks uztura un plāna analīze, lai palīdzētu izvēlēties piemērotāko plānu | 1.4 (Dzīvesveida analīze) |
 
 ## 3. Aprēķinātie lielumi
 
