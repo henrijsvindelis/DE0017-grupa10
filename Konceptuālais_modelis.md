@@ -94,7 +94,6 @@ classDiagram
     Profils "*" -- "*" Birka : vēlamais diētas veids
     Profils "*" -- "*" Produkts : izslēgti produkti
     Lietotajs "1" -- "*" AnalizesSesija : piesaka (klients)
-    Lietotajs "1" -- "*" AnalizesSesija : vada (nutriciologs)
     AnalizesSesija "*" --> "0..1" DietasPlans : iesaka
 ```
 
