@@ -12,7 +12,7 @@ Konceptuālais modelis ir balstīts uz prasību formulējumu (reģistrācija, di
 - Receptes sastāvdaļa: Saisttabula starp recepti un produktu. Norāda, cik gramu konkrētā produkta ir nepieciešams konkrētajā receptē.
 - Produkts: Pamata pārtikas produkts. Glabā produkta uzturvērtību uz 100 gramiem (kalorijas, olbaltumvielas, taukus, ogļhidrātus).
 - Birka: Klasifikators/iepriekš definēti birku saraksti. Tiek izmantota, lai atzīmētu Receptes vai norādītu klienta vēlamo diētas veidu Profilā.
-- Analīzes sesija: Konsultācija starp klientu un uztura speciālistu. Sasaista divus Lietotājus (klients un nutriciologs).
+- Analīzes sesija: Automātisks uztura un plāna analīze.
 
 ```mermaid
 classDiagram
@@ -80,7 +80,7 @@ classDiagram
 
     class AnalizesSesija["Analīzes sesija"] {
         Date datums_laiks
-        string statuss "pieteikta | notikusi | atcelta"
+
         string piezīmes
     }
 
