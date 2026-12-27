@@ -37,10 +37,12 @@ router.post('/api/meal-plan/generate', requireUser, asyncRoute(async (request, r
   const allergens = Array.isArray(request.body?.allergens)
     ? request.body.allergens.filter((allergen) => allergenLabels.includes(allergen))
     : [];
-  const usablePantry = pantry.filter((product) => (!vegetarian || product.vegetarian !== false)
+  // Only products the user actually has (more than 0 g) and that match the diet and allergen choices
+  const usablePantry = pantry.filter((product) => product.grams > 0
+    && (!vegetarian || product.vegetarian !== false)
     && !productAllergens(product).some((allergen) => allergens.includes(allergen)));
   if (!usablePantry.length) {
-    return response.status(400).json({ error: 'Your products do not meet the selected diet and allergen restrictions. Adjust your selections or add products.' });
+    return response.status(400).json({ error: 'None of the products you have (quantity above 0 g) meet the selected diet and allergen restrictions. Adjust your selections or add products.' });
   }
 
   const availableKcal = usablePantry.reduce((sum, p) => sum + p.kcal_100g * p.grams / 100, 0);

@@ -2,16 +2,30 @@ const { round } = require('../utils');
 const mealTypes = ['breakfast', 'lunch', 'dinner', 'snack'];
 const allergenLabels = ['gluten', 'milk', 'eggs', 'fish', 'peanuts', 'nuts'];
 
+// Allergens are matched by word stems so that inflected forms ("Piena šokolāde", "Siera nūjiņas")
+// and user products without a category are recognised too
+const allergenPatterns = {
+  milk: /pien|kefīr|krējum|sier|sviest|jogurt|saldējum|mocarell|skyr|kazein|laktoz/,
+  eggs: /(^|[^\p{L}])ol(a|as|u|ām|ās|e|i)?([^\p{L}]|$)|olu |majonēz/u,
+  fish: /menc|karp|līdak|zandart|lasis|laša|lasī|siļķ|ķilav|šprot|kaviār|tunz|forel|zivs|zivj|zivi/,
+  peanuts: /zemesriekst/,
+  nuts: /riekst|mandel|pistāc|kešj|pekan|makadām/,
+  gluten: /kvie|rudz|miež|grūb|auz|makaron|milt|maiz|cepum|pankūk|spagett|kuskus|bulgur|mann/
+};
+
 function productAllergens(product) {
   const name = String(product.name || '').toLocaleLowerCase('lv');
   const category = String(product.category || '').toLowerCase();
   const tags = new Set();
-  if (category === 'dairy' || /piens|biezpiens|kefīr|krēj|siers|sviests|rūgušpiens/.test(name)) tags.add('milk');
-  if (category === 'eggs' || /ol(a|u|as)/.test(name)) tags.add('eggs');
-  if (category === 'fish' || /menca|karpa|līdaka|zandarts|lasis|siļķ|ķilav|šprot|kaviār/.test(name)) tags.add('fish');
-  if (category === 'nuts') { tags.add('nuts'); if (/zemesriekst/.test(name)) tags.add('peanuts'); }
-  if (category === 'grains' && !/rīsi|zirņi/.test(name)) tags.add('gluten');
-  if (/kvie|rudzu|miež|grūb|auzu|makaron|milti|maize/.test(name)) tags.add('gluten');
+  // Peanut butter, nut butters and coconut milk do not contain milk
+  const nutButter = /riekstu sviest|kokosriekstu piens|mandeļu piens/.test(name);
+  if (category === 'dairy' || (!nutButter && allergenPatterns.milk.test(name))) tags.add('milk');
+  if (category === 'eggs' || allergenPatterns.eggs.test(name)) tags.add('eggs');
+  if (category === 'fish' || allergenPatterns.fish.test(name)) tags.add('fish');
+  if (allergenPatterns.peanuts.test(name)) tags.add('peanuts');
+  if (category === 'nuts' || allergenPatterns.nuts.test(name.replace(/zemesriekst\p{L}*/gu, ''))) tags.add('nuts');
+  if (category === 'grains' && !/rīs|zirņ|griķ|kukurūz/.test(name)) tags.add('gluten');
+  if (allergenPatterns.gluten.test(name)) tags.add('gluten');
   return [...tags];
 }
 function productScore(p) {
@@ -77,8 +91,8 @@ function buildWeeklyAlgorithmPlan(groups, target, varietyFirst) {
   return {
     days,
     note: varietyFirst
-      ? 'Izveidots ar daudzveidības algoritmu, kas maina sastāvdaļu kombinācijas visas nedēļas garumā.'
-      : 'Izveidots ar deterministisku produktu atlases un porciju optimizācijas algoritmu.'
+      ? 'Created by the variety algorithm, which changes ingredient combinations throughout the week.'
+      : 'Created by the deterministic product selection and portion optimisation algorithm.'
   };
 }
 

@@ -88,7 +88,13 @@ function buildDailyPlan(pantry, target, varietyFirst) {
       return sum + Number(product.kcal_100g) * ingredient.grams / 100;
     }, 0);
     addCalories(meal, pantry, remaining, Math.max(0, mealTarget - caloriesUsed), null, usageCounts);
-    if (meal.ingredients.length) meals.push(meal);
+    if (meal.ingredients.length) {
+      // A descriptive name ("Pusdienas: Vistas gaļa, Rīsi, Burkāni"): saved meals become recipes keyed
+      // by name, so a generic "Pusdienas" would merge different users' meals into one recipe
+      const names = meal.ingredients.map((ingredient) => pantry.find((item) => item.foodItemId === ingredient.id).name);
+      meal.name = `${definition.name}: ${names.join(', ')}`.slice(0, 100);
+      meals.push(meal);
+    }
   }
 
   const fullDay = mealDefinitions.every((definition) => meals.some((meal) => meal.type === definition.type));
@@ -96,8 +102,8 @@ function buildDailyPlan(pantry, target, varietyFirst) {
     mode: fullDay ? 'plan' : 'recipes',
     meals,
     note: varietyFirst
-      ? 'Šis deterministiskais plāns prioritizē sastāvdaļu dažādību, izmantojot mājās pieejamos produktus un to daudzumus.'
-      : 'Šis deterministiskais plāns veidots no mājās pieejamajiem produktiem un to daudzumiem.'
+      ? 'This deterministic plan prioritises ingredient variety, using the products and quantities you have at home.'
+      : 'This deterministic plan is built from the products and quantities you have at home.'
   };
 }
 

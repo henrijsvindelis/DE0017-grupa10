@@ -28,4 +28,18 @@ async function requireUser(request, response, next) {
   }
 }
 
-module.exports = { databaseUnavailable, requireUser };
+// For public routes: sets request.user when a valid session exists, otherwise continues without one
+async function optionalUser(request, _response, next) {
+  const token = readSessionToken(request);
+  if (!token || mongoose.connection.readyState !== 1) return next();
+  try {
+    const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+    const session = await Session.findOne({ tokenHash, expiresAt: { $gt: new Date() } }).populate('user', 'role');
+    if (session?.user) request.user = session.user;
+  } catch (error) {
+    console.error(`Optional session lookup failed: ${error.message}`);
+  }
+  return next();
+}
+
+module.exports = { databaseUnavailable, optionalUser, requireUser };

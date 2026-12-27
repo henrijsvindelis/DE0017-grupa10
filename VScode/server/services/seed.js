@@ -1,4 +1,5 @@
 const fs = require('fs');
+const mongoose = require('mongoose');
 
 const { seedProductsFile } = require('../config');
 const { recordPlanRecipes } = require('./recipes');
@@ -31,28 +32,16 @@ function seedProductData(product) {
   };
 }
 
-function storedMapValue(values, key) {
-  return values instanceof Map ? values.get(key) : values?.[key];
+// Seed fields that may be added to existing products when they are missing (never overwritten)
+const fillableSeedFields = ['kj_100g', 'category', 'vegetarian', 'vitamins', 'minerals', 'price_eur_per_kg'];
+
+function isMissing(value) {
+  return value === undefined || value === null;
 }
 
-function matchesSeedProduct(existing, product) {
-  const numberFields = ['kcal_100g', 'kj_100g', 'protein_100g', 'fat_100g', 'carbohydrates_100g', 'price_eur_per_kg'];
-  if (existing.name !== product.name || existing.verified === false) return false;
-  if (numberFields.some((field) => Number(existing[field]) !== Number(product[field]))) return false;
-  if (existing.category !== product.category || existing.vegetarian !== product.vegetarian) return false;
-  for (const [field, sourceField] of [['vitamins', 'vitamins_mg_100g'], ['minerals', 'minerals_mg_100g']]) {
-    const expectedValues = product[sourceField] || {};
-    const currentValues = existing[field] instanceof Map
-      ? Object.fromEntries(existing[field].entries())
-      : existing[field] || {};
-    if (Object.keys(currentValues).length !== Object.keys(expectedValues).length) return false;
-    for (const [key, value] of Object.entries(expectedValues)) {
-      if (Number(storedMapValue(existing[field], key)) !== Number(value)) return false;
-    }
-  }
-  return true;
-}
-
+// Each seed product is inserted only once: the names already applied are stored in the appstate
+// collection, so a product an admin deleted or renamed is not created again on the next start.
+// Existing products only get fields they do not have yet, so admin edits are kept.
 async function syncSeedProducts() {
   const seedFile = seedProductsFile;
   if (!fs.existsSync(seedFile)) {
@@ -60,28 +49,38 @@ async function syncSeedProducts() {
     return;
   }
   const { products = [] } = JSON.parse(fs.readFileSync(seedFile, 'utf8'));
+  const appState = mongoose.connection.db.collection('appstate');
+  const state = await appState.findOne({ _id: 'seedProducts' });
+  const applied = new Set(state?.applied || []);
   const existing = await FoodItem.find({ type: 'food-item', verified: { $ne: false } }).lean();
   const existingByName = new Map(existing.map((product) => [foldName(product.name), product]));
+
   const missingProducts = [];
   const updateOperations = [];
+  const newlyApplied = [];
   for (const product of products) {
-    const name = foldName(product.name);
-    const current = existingByName.get(name);
-    if (!current) {
+    const key = foldName(product.name);
+    const current = existingByName.get(key);
+    if (current) {
+      const data = seedProductData(product);
+      const missingFields = Object.fromEntries(fillableSeedFields
+        .filter((field) => isMissing(current[field]) && !isMissing(data[field]))
+        .map((field) => [field, data[field]]));
+      if (Object.keys(missingFields).length) {
+        updateOperations.push({ updateOne: { filter: { _id: current._id }, update: { $set: missingFields } } });
+      }
+    } else if (!applied.has(key)) {
       missingProducts.push(product);
-    } else if (!matchesSeedProduct(current, product)) {
-      updateOperations.push({
-        updateOne: {
-          filter: { _id: current._id },
-          update: { $set: seedProductData(product) }
-        }
-      });
     }
+    if (!applied.has(key)) newlyApplied.push(key);
   }
   if (updateOperations.length) await FoodItem.bulkWrite(updateOperations);
   if (missingProducts.length) await FoodItem.insertMany(missingProducts.map(seedProductData));
+  if (newlyApplied.length) {
+    await appState.updateOne({ _id: 'seedProducts' }, { $addToSet: { applied: { $each: newlyApplied } } }, { upsert: true });
+  }
   if (updateOperations.length || missingProducts.length) {
-    console.log(`Shared products synchronized: added ${missingProducts.length}, updated ${updateOperations.length}.`);
+    console.log(`Shared products synchronized: added ${missingProducts.length}, filled missing fields in ${updateOperations.length}.`);
   }
 }
 

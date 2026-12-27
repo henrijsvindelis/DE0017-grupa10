@@ -68,7 +68,7 @@ router.post('/api/meal-plan/generate-week', requireUser, asyncRoute(async (reque
     ...(aiResult?.ok ? [{ ...aiResult, method: 'ai' }] : [])
   ];
   const chosen = candidates.reduce((best, candidate) => candidate.score < best.score ? candidate : best);
-  const methodNames = { algorithm: 'Sākotnējais deterministiskais algoritms', variety: 'Daudzveidības algoritms', ai: 'MI' };
+  const methodNames = { algorithm: 'The original deterministic algorithm', variety: 'The variety-focused algorithm', ai: 'The AI' };
   const days = await withDayAnalysis(chosen.plan.days);
   const comparison = {
     selectedMethod: chosen.method,
@@ -76,14 +76,14 @@ router.post('/api/meal-plan/generate-week', requireUser, asyncRoute(async (reque
     aiScore: aiResult?.ok ? aiResult.score : null,
     varietyScore: varietyResult.ok ? varietyResult.score : null,
     explanation: aiResult?.ok
-      ? `${methodNames[chosen.method]} izvēlēts pēc kaloriju un olbaltumvielu mērķu atbilstības, budžeta izlietojuma un ēdienu dažādības. Zemāks vērtējums ir labāks.`
-      : `MI kandidāts nebija pieejams vai bija nederīgs. ${methodNames[chosen.method]} izvēlēts pēc tiem pašiem vērtēšanas kritērijiem.`
+      ? `${methodNames[chosen.method]} was selected based on calorie and protein targets, budget use and meal variety. Lower scores are better.`
+      : `The AI candidate was unavailable or invalid. ${methodNames[chosen.method]} was selected based on the same scoring criteria.`
   };
   const responsePlan = {
     ...chosen.plan,
     days,
     comparison,
-    note: `${chosen.plan.note} Produktu saraksts veidots no kopīgā kataloga, nevis no mājās esošajiem produktiem.`,
+    note: `${chosen.plan.note} The shopping list is built from the shared product catalogue, not from the products you have at home.`.trim(),
     candidates: candidates.map(({ method, score, plan }) => ({ method, score, plan }))
   };
   return response.json(responsePlan);

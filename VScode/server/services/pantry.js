@@ -1,13 +1,12 @@
 const Pantry = require('../models/Pantry');
 const FoodItem = require('../models/FoodItem');
-const { visibleFoodItemFilter } = require('./foodItemVisibility');
 
+// Loads every product the user's own list refers to. No visibility filter here: a product another user
+// created (added before unverified products became private) stays visible, usable and removable
+// for this user instead of silently disappearing from the list.
 async function loadPantry(userId) {
   const entries = await Pantry.find({ user: userId }).lean();
-  const items = await FoodItem.find({
-    id: { $in: entries.map((e) => e.foodItemId) },
-    ...visibleFoodItemFilter(userId)
-  }).lean();
+  const items = await FoodItem.find({ id: { $in: entries.map((e) => e.foodItemId) } }).lean();
   const byId = new Map(items.map((item) => [item.id, item]));
   return entries
     .filter((entry) => byId.has(entry.foodItemId))

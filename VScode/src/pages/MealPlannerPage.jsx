@@ -332,7 +332,7 @@ export function MealPlannerPage({ user }) {
           <ul className="mb-0 grid gap-2">
             {filteredPantry.map((entry) => (
               <PantryRow key={entry.foodItemId} entry={entry} onUpdate={updatePantryAmount} onAdd100g={add100Grams} onRemove={removeFromPantry}
-                excluded={user.diet === 'vegetarian' && entry.vegetarian === false} />
+                excluded={dailyDiet === 'vegetarian' && entry.vegetarian === false} />
             ))}
           </ul>
         ) : pantry.length && normalizedProductSearch ? (
@@ -464,7 +464,7 @@ export function MealPlannerPage({ user }) {
                       </li>
                     ))}
                   </ul>
-                ) : <p className="mb-0 text-sm text-ink/60">All planned ingredients are already available in your products.</p>}
+                ) : <p className="mb-0 text-sm text-ink/60">This plan has no products to buy.</p>}
               </section>
               {plan.days?.map((day) => (
                 <section key={day.day} className="grid gap-3">

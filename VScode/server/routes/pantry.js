@@ -4,7 +4,6 @@ const { escapeRegex } = require('../utils');
 const { products: defaultProducts } = require('../../seed/products.json');
 const { loadPantry } = require('../services/pantry');
 const { cleanProductName, findSameProduct, findSimilarProduct, foldName, productNameError } = require('../services/productNames');
-const { seedProducts } = require('../services/seed');
 const { visibleFoodItemFilter } = require('../services/foodItemVisibility');
 const { nutritionFields, parseNutrition } = require('../services/nutrition');
 const Pantry = require('../models/Pantry');
@@ -18,8 +17,9 @@ router.get('/api/pantry', requireUser, asyncRoute(async (request, response) => {
   return response.json({ pantry: await loadPantry(request.user._id) });
 }));
 
+// Adds the shared default products that are in the catalogue (0 g); products an admin
+// deleted or renamed are skipped. The catalogue itself is synchronised only at server start.
 router.post('/api/pantry/demo-products', requireUser, asyncRoute(async (request, response) => {
-  await seedProducts();
   const defaultNames = new Set(defaultProducts.map((product) => foldName(product.name)));
   const products = await FoodItem.find({ type: 'food-item', verified: { $ne: false } }, { id: 1, name: 1 }).lean();
   const byName = new Map();
@@ -27,13 +27,13 @@ router.post('/api/pantry/demo-products', requireUser, asyncRoute(async (request,
     const name = foldName(product.name);
     if (defaultNames.has(name) && !byName.has(name)) byName.set(name, product);
   }
-  if (byName.size !== defaultProducts.length) {
+  if (!byName.size) {
     return response.status(503).json({ error: 'Default products are still loading. Please try again shortly.' });
   }
 
-  const result = await Pantry.bulkWrite(defaultProducts.map((product) => ({
+  const result = await Pantry.bulkWrite([...byName.values()].map((product) => ({
     updateOne: {
-      filter: { user: request.user._id, foodItemId: byName.get(foldName(product.name)).id },
+      filter: { user: request.user._id, foodItemId: product.id },
       update: { $setOnInsert: { grams: 0 } },
       upsert: true
     }

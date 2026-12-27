@@ -38,35 +38,6 @@ Atbildi TIKAI JSON formātā:
 type jābūt vienam no: breakfast, lunch, dinner, snack.`;
 }
 
-
-function buildWeeklyMealPlanPrompt(target, products, pantry, budget, vegetarian = false) {
-  const availableAtHome = Object.fromEntries(pantry.map((item) => [item.foodItemId, item.grams]));
-  const catalog = products.map((p) => ({
-    id: p.id, name: p.name, category: p.category || '',
-    kcal_100g: p.kcal_100g, protein_100g: p.protein_100g,
-    price_eur_per_kg: p.price_eur_per_kg,
-    availableAtHomeGrams: availableAtHome[p.id] || 0
-  }));
-  return `Tu esi uztura plānotājs. Izveido pilnu 7 dienu ēdienkarti latviešu valodā.
-Papildu nedēļas budžets produktiem, kas jānopērk, ir ${budget.toFixed(2)} EUR. Produkti, kas jau ir mājās, nerada papildu izmaksas.
-Dienas uztura mērķis: ${target.dailyKcal} kcal un aptuveni ${target.proteinGrams} g olbaltumvielu.
-Lietotāja mērķis: ${target.goal}.${vegetarian ? '\nLietotājs ir veģetārietis: neizmanto gaļu vai zivis.' : ''}
-Produktu katalogs (izmanto tikai šos ID; cenas norādītas EUR/kg; availableAtHomeGrams produkti jau ir mājās). Saglabā produktu nosaukumus tieši tādus, kādi tie norādīti katalogā; pārējo tekstu raksti latviešu valodā.
-${JSON.stringify(catalog)}
-Prasības:
-- Izveido tieši 7 dienas (1. līdz 7. diena), katrā tieši četras ēdienreizes: breakfast, lunch, dinner un snack.
-- Iekļauj daudzveidīgus, vienkāršus Latvijā gatavotus ēdienus. Atkārtoti izmanto pērkamos produktus, lai iekļautos budžetā un mazinātu pārtikas atlikumus.
-- Vispirms izmanto mājās pieejamos produktus. Pirkuma izmaksas aprēķini tikai daudzumam virs availableAtHomeGrams.
-- Summa pēc formulas price_eur_per_kg × papildu grami / 1000 nedrīkst pārsniegt ${budget.toFixed(2)} EUR. Atstāj nelielu rezervi.
-- Katrā ēdienreizē parasti iekļauj 1–5 sastāvdaļas. Tām jābūt no kataloga, norādot precīzu ID un gramus.
-- Dienas kalorijas centies turēt ±15% robežās no mērķa. Pielāgo porciju lielumus, nevis pievieno nesaderīgus produktus.
-- Pagatavošanas soļos nemini sastāvdaļas, kas nav iekļautas sastāvdaļu sarakstā. Sāli, piparus, ūdeni un garšvielas drīkst minēt.
-- Grami norāda neapstrādāta produkta svaru.
-- Saglabā produktu nosaukumus tieši tādus, kādi tie norādīti katalogā. Ēdienu nosaukumus, pagatavošanas soļus un piezīmes raksti latviešu valodā.
-Atbildi tikai JSON formātā:
-{"days":[{"day":1,"meals":[{"type":"breakfast","name":"...","steps":["..."],"ingredients":[{"id":"...","grams":100}]}]}],"note":"..."}`;
-}
-
 const aiProviders = [
   {
     name: 'Gemini',
@@ -149,4 +120,4 @@ async function askGemini(prompt) {
   return Promise.reject(error);
 }
 
-module.exports = { askGemini, buildMealPlanPrompt, buildWeeklyMealPlanPrompt };
+module.exports = { askGemini, buildMealPlanPrompt };
