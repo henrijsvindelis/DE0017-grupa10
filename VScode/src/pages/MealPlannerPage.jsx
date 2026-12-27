@@ -109,6 +109,7 @@ export function MealPlannerPage({ user }) {
   const [target, setTarget] = useState(null);
   const [targetError, setTargetError] = useState('');
   const [pantry, setPantry] = useState([]);
+  const [productSearch, setProductSearch] = useState('');
   const [productDialogOpen, setProductDialogOpen] = useState(false);
   const [addingDemoProducts, setAddingDemoProducts] = useState(false);
   const [status, setStatus] = useState({ message: '', error: false });
@@ -268,6 +269,8 @@ export function MealPlannerPage({ user }) {
   }
 
   const inputClass = 'mt-2 w-full rounded-xl border border-forest/15 bg-cream/60 px-4 py-3 text-sm text-ink outline-none transition focus:border-forest focus:ring-4 focus:ring-forest/10';
+  const normalizedProductSearch = productSearch.trim().toLocaleLowerCase();
+  const filteredPantry = pantry.filter((entry) => entry.name.toLocaleLowerCase().includes(normalizedProductSearch));
 
   return (
     <main className="mx-auto grid max-w-5xl gap-8 px-5 py-14">
@@ -296,19 +299,44 @@ export function MealPlannerPage({ user }) {
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={addDemoProducts} disabled={addingDemoProducts}
               className="rounded-xl border border-forest/20 px-5 py-3 text-sm font-bold text-forest transition hover:bg-cream disabled:opacity-60">
-              {addingDemoProducts ? 'Adding…' : 'Add shared products'}
+              {addingDemoProducts ? 'Adding…' : 'Add Shared products'}
             </button>
             <button type="button" onClick={() => setProductDialogOpen(true)} className="rounded-xl bg-forest px-5 py-3 text-sm font-bold text-white transition hover:bg-forest-light">Add product +</button>
           </div>
         </div>
-        <p className="mb-4 text-xs text-ink/50">Adds the 116 shared catalogue products at 0 g each. Your existing amounts are preserved; use +100 g to add quantities. Products you create are private to your account.</p>
-        {pantry.length ? (
+        <label className="mb-4 block">
+          <span className="sr-only">Search your products</span>
+          <span className="relative block">
+            <input
+              type="search"
+              value={productSearch}
+              onChange={(event) => setProductSearch(event.target.value)}
+              placeholder="Search your products…"
+              className="pantry-search-input w-full rounded-xl border border-forest/15 bg-white px-4 py-3 pr-12 text-sm text-ink outline-none transition placeholder:text-ink/40 focus:border-forest focus:ring-4 focus:ring-forest/10"
+            />
+            {productSearch && (
+              <button
+                type="button"
+                onClick={() => setProductSearch('')}
+                aria-label="Clear product search"
+                title="Clear search"
+                className="absolute right-2 top-1/2 grid size-7 -translate-y-1/2 cursor-pointer place-items-center rounded-full bg-cream text-lg leading-none text-terracotta transition hover:bg-terracotta hover:text-white"
+              >
+                ×
+              </button>
+            )}
+          </span>
+        </label>
+        <p className="mb-4 text-xs text-ink/50">Products you add are private to your account.</p>
+        {filteredPantry.length ? (
           <ul className="mb-0 grid gap-2">
-            {pantry.map((entry) => (
+            {filteredPantry.map((entry) => (
               <PantryRow key={entry.foodItemId} entry={entry} onUpdate={updatePantryAmount} onAdd100g={add100Grams} onRemove={removeFromPantry}
                 excluded={user.diet === 'vegetarian' && entry.vegetarian === false} />
             ))}
           </ul>
+        ) : pantry.length && normalizedProductSearch ? (
+          <p className="mb-0 text-sm text-ink/60">No products match “{productSearch.trim()}”.</p>
         ) : <p className="mb-0 text-sm text-ink/60">Add the products you have at home, with the nutrition values from the package.</p>}
         {pantry.length > 0 && pantry.every((entry) => entry.grams === 0) && (
           <p className="mt-3 mb-0 text-sm text-ink/60">All product amounts are 0 g. Use +100 g or edit an amount before generating a daily plan.</p>
