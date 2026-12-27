@@ -10,7 +10,7 @@ Kalkulators vai MI rīks, kas palīdz aprēķināt maltītes kalorijas
 Pakalpojums, kas ļauj izvēlēties sev piemērotu dietas plānu un to modificēt pēc prasībām
 
 ## 1.4. Dzīves stila analizēšana
-Iespēja pieteikties uz sesiju, kurā tiks analizēts dzīves stils un piemeklēts vispiemērotākais plāns
+Automātisks uztura un plāna analīze, lai palīdzētu izvēlēties piemērotāko plānu
 
 ## 1.5. Filtrēšana un meklēšana
 Iespēja meklēt un filtrēt noteiktas lietas mājaslapā
