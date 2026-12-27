@@ -1,6 +1,6 @@
 # Quality Food
 
-A meal-planning web app built with React, Tailwind CSS, Express and MongoDB. It supports daily meal planning from products at home and a weekly affordable meal planner that starts from a grocery budget. Both workflows compare two deterministic algorithms with an AI-generated plan. Recipes are created from saved meal plans, and the most popular ones are shown on the home page.
+A meal-planning web app built with React, Tailwind CSS, Express and MongoDB. Users keep a list of the products they have at home, and the app uses AI to build a daily meal plan from those products that matches their calorie target, calculated from their profile (weight, height, age, activity level and goal). Recipes are not entered by hand: they are created from the meal plans users save, and the most popular ones are shown on the home page.
 
 ## Run with Docker (recommended)
 
@@ -31,7 +31,7 @@ Gemini is used first. If it is busy or unavailable, the app automatically falls 
 
 `.env` is listed in `.gitignore`. Never commit it or share the keys.
 
-The app works without AI keys too: daily planning can return either deterministic result, and weekly planning can compare both deterministic results. AI comparison requires at least one key.
+The app works without any keys too; only the "Generate meal plan" button will show an error.
 
 ### 4. Start
 
@@ -41,9 +41,9 @@ docker compose up --build --no-attach mongo
 
 `--no-attach mongo` hides the database messages so the terminal only shows the app. The first start takes a few minutes. When the terminal shows `Connected to MongoDB`, open <http://localhost:3000>.
 
-On startup the app adds missing shared defaults and synchronizes their spreadsheet-backed values without replacing private user products:
+On the first start with an empty database the app fills it automatically:
 
-- **Products:** the 116 shared food items in `VScode/seed/products.json` are available to all accounts, including their spreadsheet nutrition per 100 g, energy in kJ/kcal, vitamins, minerals, price per kg, category and vegetarian values. New accounts start with an empty **My products** list; existing personal products and amounts are retained.
+- **Products:** 116 food items (nutrition per 100 g, vitamins, minerals, price per kg, category, vegetarian) are loaded from `VScode/seed/products.json` as verified products. This only happens when the database has no food items yet.
 - **Demo accounts:** created only when there are no users yet.
 
 ### 5. Log in with a demo account
@@ -53,7 +53,7 @@ On startup the app adds missing shared defaults and synchronizes their spreadshe
 | `admin@qualityfood.lv` | `Demo12345` | Admin |
 | `demo@qualityfood.lv` | `Demo12345` | User |
 
-The demo user has a filled-in profile (30 years, male, 180 cm, 80 kg, moderately active, goal: lose weight), but **My products** starts empty. In the Meal planner, choose **Add shared products** to add all 116 catalogue products to the account at 0 g each; clicking again does not reset existing quantities. Use **+100 g** to add a quantity. You can also add individual products. If there are no saved meal plans yet, the demo user gets 2 saved one-day meal plans built from shared products, so **Popular recipes** on the home page is not empty.
+The demo user already has a filled-in profile (30 years, male, 180 cm, 80 kg, moderately active, goal: lose weight) and 8 products in **My products**, so you can generate a meal plan straight away. If there are no saved meal plans yet, the demo user also gets 2 saved one-day meal plans built from the seed products, so **Popular recipes** on the home page is not empty.
 
 These accounts are for local testing only. Change the passwords or remove the accounts before deploying anywhere public.
 
@@ -73,29 +73,12 @@ docker exec quality-food-mongo-1 mongosh qualityfood --eval 'db.users.updateOne(
 
 ## Try the meal planner
 
-1. Log in as `demo@qualityfood.lv` (the profile is filled in and the product list starts empty), or register your own account and fill in age, sex, height, weight, activity level and goal under **Profile**.
-2. Open **Meal planner** and choose **Add shared products** to add the spreadsheet catalogue at 0 g each, or add the products you have and their quantities. Use **+100 g** next to a product amount to increase that product's existing quantity by 100 g. Pick a shared product or type a new name with the nutrition per 100 g from the package. User-created products are private to the account that added them unless an Admin or Nutritionist verifies them.
-3. For daily planning, choose a diet and any allergens to exclude, then press **Generate Meal Plan for Today**. The planner compares the original deterministic algorithm, a variety-focused deterministic algorithm, and an AI candidate built from your allowed pantry quantities, then selects the best valid plan. If your products are enough for a full day, you get breakfast, lunch, dinner and a snack; otherwise you get recipes you can make right now. For weekly planning, enter a budget, choose diet/allergen filters and press **Generate 7-day plan**; it compares the same three candidate types, and each day includes nutrition graphs and estimated cost analysis.
-   Generated recipe names, notes, and preparation steps are in Latvian; product names keep their catalogue names. Error messages are in English.
+1. Log in as `demo@qualityfood.lv` (the profile and product list are already filled in), or register your own account and fill in age, sex, height, weight, activity level and goal under **Profile**.
+2. Open **Meal planner** and add the products you have and how many grams. Pick a product from the database, or type a new name with the nutrition per 100 g from the package; new products are saved as *Unverified* until an Admin checks them.
+3. Press **Generate meal plan**. If your products are enough for a full day, you get breakfast, lunch, dinner and a snack; otherwise you get recipes you can make right now.
 4. Press **Save this plan** to keep it. Saved plans appear under **Saved meal plans**, and their dishes become recipes on the home page, ranked by how many users saved them.
 
-The server checks every AI answer against the selected diet and allergen restrictions: it may only use the user's allowed products, never more grams than available, and all calories and protein are recalculated from our own database. The daily deterministic candidates also respect pantry quantities; the weekly planner uses the shared catalogue.
-
-Daily planning uses the quantities in **My products** and can optionally exclude gluten, milk, eggs, fish, peanuts and tree nuts. Its diet defaults to the profile setting but can be changed for an individual plan.
-
-## Weekly budget meal planner
-
-The Meal planner includes a **Generate 7-day plan** workflow. The user enters a total weekly grocery budget, selects a standard or vegetarian diet, and can exclude gluten, milk, eggs, fish, peanuts and tree nuts. The weekly workflow builds a new shopping list from the product catalogue; it does not read or subtract the user's `My products` / pantry list.
-
-The weekly planner compares three candidates:
-
-1. **The original deterministic algorithm** ranks catalogue products using a price-and-nutrition efficiency heuristic, selects a small set across food groups, and scales portions toward the user's calorie target.
-2. **The variety-focused deterministic algorithm** uses a different rotation of those food groups to create more distinct meal combinations across the week.
-3. **The AI candidate** receives the best valid deterministic candidate's selected products and planned weekly quantities. It must use only that basket and stay within the same product quantity limits.
-
-All candidates are recalculated and checked by the server against catalogue nutrition, diet/allergen filters and the weekly budget. A multi-criteria score includes calorie-target deviation, protein-target deviation, proportion of budget used, and unique recipe count. A lower score is better; the lowest-scoring valid candidate is displayed. If an AI key is missing or the AI candidate fails validation, the best valid deterministic candidate is returned.
-
-The shopping list aggregates ingredient grams across all seven days and estimates cost as `price_eur_per_kg × grams / 1000`. These are proportional ingredient costs, not full retail package checkout prices. Daily and weekly allergen classification is inferred from product names and categories; the catalogue does not yet contain a verified allergen declaration for every product. Users must still check packaging and should not rely on this feature as a medical allergy guarantee.
+The AI suggests the meals, but the server checks every answer: it may only use the user's products, never more grams than available, and all calories and protein are recalculated from our own database.
 
 ## Development mode
 
@@ -128,12 +111,10 @@ VScode/
 │   ├── models/             Mongoose models: User, Session, FoodItem, Pantry, MealPlan
 │   ├── middleware/         requireUser (session check), asyncRoute
 │   ├── routes/             auth, profile, health, foodItems, products, pantry, nutrition,
-│   │                       daily/weekly plan generation, mealPlans (saved plans)
+│   │                       mealPlan (AI generation), mealPlans (saved plans)
 │   └── services/
-│       ├── ai.js           Daily and weekly prompts, Gemini / Groq calls
-│       ├── dailyPlanner.js Original and variety-focused deterministic daily plans
-│       ├── weeklyPlanner.js Product selection, two deterministic candidates, scoring and validation
-│       ├── mealPlanValidation.js  Validates generated candidates against the user's products
+│       ├── ai.js           Meal plan prompt and Gemini / Groq calls
+│       ├── mealPlanValidation.js  Checks AI answers against the user's products
 │       ├── nutrition.js    Daily target, nutrition checks, meal plan analysis
 │       ├── pantry.js       Loads a user's product list
 │       ├── recipes.js      Recipes created from saved meal plans and their popularity
@@ -174,11 +155,8 @@ The values are guidance only and not medical advice.
 | `GET /api/products?q=` | Search food items |
 | `GET /api/pantry` | The user's product list |
 | `POST /api/pantry` | Add or update a product: `{ foodItemId, grams }` or `{ name, grams, nutrition }` for a new, unverified product |
-| `POST /api/pantry/demo-products` | Add all 116 shared products to the user's list at 0 g each; existing quantities are unchanged |
-| `POST /api/pantry/:foodItemId/add-100g` | Atomically add 100 g to an existing product quantity (up to 100 kg) |
 | `DELETE /api/pantry/:foodItemId` | Remove a product from the list |
-| `POST /api/meal-plan/generate` | Generate and compare two deterministic and one AI daily meal plan from the user's products |
-| `POST /api/meal-plan/generate-week` | Generate and compare two deterministic and one AI weekly plan from a new catalogue shopping list (budget, diet, allergens) |
+| `POST /api/meal-plan/generate` | Generate a meal plan with AI from the user's products |
 | `GET /api/meal-plans` | The user's saved meal plans |
 | `POST /api/meal-plans` | Save a meal plan |
 | `DELETE /api/meal-plans/:id` | Delete a saved meal plan |
@@ -187,7 +165,7 @@ The values are guidance only and not medical advice.
 
 - Register at `/register` with an email, username and password (at least 8 characters).
 - New accounts always get the `User` role.
-- `User`: adds shared products or private products to **My products**. A product name that is not in the database yet is added as *Unverified* and visible only to its creator; recipes using private products are not published in the public recipe catalogue. Users do not write recipes; recipes come from saved meal plans.
+- `User`: adds products to **My products**. A product name that is not in the database yet is added as *Unverified*. Users do not write recipes; recipes come from saved meal plans.
 - `Admin`: manages the product database. Adds, corrects and deletes food items; correcting a user-added product marks it as verified.
 - `Nutritionist`: can do the same with food items and may also add and edit recipes.
 - Permissions are enforced by the API, not only hidden in the interface.
