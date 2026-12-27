@@ -25,6 +25,7 @@ app.use(require('./routes/nutrition'));
 app.use(require('./routes/products'));
 app.use(require('./routes/pantry'));
 app.use(require('./routes/mealPlan'));
+app.use(require('./routes/weeklyMealPlan'));
 app.use(require('./routes/mealPlans'));
 
 mongoose.connection.on('connected', async () => {
@@ -33,11 +34,11 @@ mongoose.connection.on('connected', async () => {
     await seedUsers();
     await seedMealPlans();
   } catch (error) {
-    console.error('Datubāzes sākotnējā aizpilde neizdevās:', error.message);
+    console.error('Database initialization failed:', error.message);
   }
   importSavedPlanRecipes()
     .then(backfillRecipeIngredients)
-    .catch((error) => console.error('Recepšu imports neizdevās:', error.message));
+    .catch((error) => console.error('Recipe import failed:', error.message));
 });
 
 app.get('*', (_request, response) => {

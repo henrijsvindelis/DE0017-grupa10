@@ -1,6 +1,6 @@
 
 
-function buildMealPlanPrompt(target, pantry, vegetarian = false) {
+function buildMealPlanPrompt(target, pantry, vegetarian = false, allergens = []) {
   const products = pantry.map((p) => ({
     id: p.foodItemId, name: p.name,
     ...(p.category ? { category: p.category } : {}),
@@ -8,34 +8,34 @@ function buildMealPlanPrompt(target, pantry, vegetarian = false) {
     kcal_100g: p.kcal_100g, protein_100g: p.protein_100g
   }));
   return `Tu esi uztura plānotājs. Izveido vienas dienas ēdienkarti latviešu valodā.
-Lietotāja mērķis: ${target.goal} (lose = zaudēt svaru, maintain = noturēt, gain = pieņemties).${vegetarian ? '\nLietotājs ir veģetārietis: neizmanto un nemini gaļu, zivis un citus dzīvnieku gaļas produktus.' : ''}
-Dienas kaloriju mērķis: ${target.dailyKcal} kcal, olbaltumvielas: ~${target.proteinGrams} g.
-Ēdienreižu mērķi (kcal): ${JSON.stringify(target.meals)}.
+Lietotāja mērķis: ${target.goal} (lose = zaudēt svaru, maintain = saglabāt svaru, gain = pieņemties svarā).${vegetarian ? '\nLietotājs ir veģetārietis: neizmanto un nemini gaļu vai zivis.' : ''}
+${allergens.length ? `Izslēgtie alergēni (${allergens.join(', ')}): neizmanto un nemini produktus, kas tos satur.\n` : ''}Dienas kaloriju mērķis: ${target.dailyKcal} kcal; olbaltumvielu mērķis: aptuveni ${target.proteinGrams} g.
+Ēdienreižu kaloriju mērķi: ${JSON.stringify(target.meals)}.
 
-Pieejamie produkti (izmanto TIKAI tos, pēc "id", un kopā ne vairāk par availableGrams katram; "category", ja norādīta, palīdz izvēlēties, kurai ēdienreizei produkts der):
+Pieejamie produkti (izmanto TIKAI šos produktus pēc precīza "id" un nepārsniedz availableGrams nevienam produktam; ja norādīta "category", izmanto to, lai izvēlētos ēdienreizēm piemērotus produktus). Produktu nosaukumus saglabā tieši tādus, kādi tie norādīti katalogā. Ēdienu nosaukumus, pagatavošanas soļus un piezīmes raksti latviski.
 ${JSON.stringify(products)}
 
-Noteikumi:
-- Galvenais ir reālistiski, ikdienišķi ēdieni, ko cilvēki Latvijā tiešām gatavo. Kaloriju precizitāte ir otrajā vietā.
-- Katrā ēdienreizē izmanto parasti 1–3 produktus, kas dabiski sader kopā. Nejauc vienā ēdienā produktus, kurus parasti neēd kopā (piemēram, auzu putru ar griķiem vai vistu).
-- Brokastis: vienkāršs brokastu ēdiens, piemēram, auzu putra VAI olu ēdiens (omlete, vārītas olas).
-- Pusdienas un vakariņas: olbaltumviela (piemēram, vistas fileja vai olas) + piedeva (piemēram, griķi) + dārzeņi, ja ir.
-- Uzkoda: viens vienkāršs, neliels ēdiens.
-- Nav jāizmanto visi produkti. Izvēlies tos, kas der katrai ēdienreizei.
-- Ja produktu kopā pietiek dienas mērķim, mode = "plan" un aizpildi visas 4 ēdienreizes (breakfast, lunch, dinner, snack).
-- Ja produktu nepietiek, mode = "recipes" un piedāvā 1–3 receptes, ko var pagatavot.
-- Dienas kopējām kalorijām jābūt aptuveni ±10 % no dienas mērķa. Atsevišķa ēdienreize drīkst atšķirties vairāk, ja tā ēdiens ir dabiskāks.
-- Porciju lielumus pielāgo kalorijām (piemēram, vairāk griķu vai fileja), nevis pievienojot nesaderīgus produktus.
-- Katram produktam, kas minēts nosaukumā vai pagatavošanas soļos, jābūt arī "ingredients" sarakstā ar gramiem.
-- Nemini alternatīvas vai produktus, ko neizmanto.
+Prasības:
+- Veido reālistiskus, ikdienišķus ēdienus, ko gatavo Latvijā. Dabiskas produktu kombinācijas ir svarīgākas par precīzu kaloriju mērķi.
+- Katrā ēdienreizē parasti izmanto 1–3 saderīgus produktus. Nekombinē produktus, kurus parasti kopā neēd.
+- Brokastīs piedāvā vienkāršu ēdienu, piemēram, auzu putru VAI olu ēdienu (omleti vai vārītas olas).
+- Pusdienās un vakariņās iekļauj olbaltumvielu avotu, piedevu un, ja pieejami, dārzeņus.
+- Uzkodai izvēlies vienkāršu, nelielu ēdienu.
+- Nav jāizmanto visi produkti; izvēlies katrai ēdienreizei piemērotākos.
+- Ja pieejamo produktu pietiek dienas mērķim, norādi mode = "plan" un iekļauj visas četras ēdienreizes (breakfast, lunch, dinner, snack).
+- Ja produktu nepietiek, norādi mode = "recipes" un piedāvā 1–3 pagatavojamas receptes.
+- Dienas kopējās kalorijas centies turēt ±10% robežās no mērķa. Atsevišķa ēdienreize var atšķirties vairāk, ja tā ēdiens ir dabiskāks.
+- Pielāgo porciju lielumus kaloriju mērķim, nevis kombinē nesaderīgus produktus.
+- Katram produktam, kas minēts ēdiena nosaukumā vai pagatavošanas solī, jābūt norādītam arī "ingredients" sarakstā ar tā daudzumu gramos.
+- Nemini alternatīvas vai produktus, kas netiek izmantoti.
 - Sāli, piparus, ūdeni, eļļu un garšvielas drīkst minēt pagatavošanas soļos, bet ne sastāvdaļās.
-- Grami ir neapstrādāta (sausa) produkta svars. Olas norādi veselos gabalos (1 ola ≈ 50 g).
-- Dažādo ēdienreizes: neizmanto vienu un to pašu ogļhidrātu avotu vairāk kā 2 ēdienreizēs, ja ir citi varianti.
-- Receptēm jābūt reālistiskām un tādām, ko cilvēki parasti gatavo.
+- Grami norāda neapstrādāta produkta svaru. Olas norādi veselos gabalos (1 ola ir aptuveni 50 g).
+- Dažādo ēdienreizes: ja pieejamas alternatīvas, vienu un to pašu ogļhidrātu avotu neizmanto vairāk kā divās ēdienreizēs.
+- Saglabā produktu nosaukumus tieši tādus, kādi tie norādīti katalogā. Visu pārējo tekstu raksti latviešu valodā.
 
-Atbildi TIKAI ar JSON šādā formā:
-{"mode":"plan","meals":[{"type":"breakfast","name":"...","steps":["...","..."],"ingredients":[{"id":"...","name":"...","grams":100}]}],"note":"īss komentārs"}
-type ir viens no: breakfast, lunch, dinner, snack.`;
+Atbildi TIKAI JSON formātā:
+{"mode":"plan","meals":[{"type":"breakfast","name":"...","steps":["...","..."],"ingredients":[{"id":"...","name":"precīzs produkta nosaukums katalogā","grams":100}]}],"note":"īsa piezīme latviešu valodā"}
+type jābūt vienam no: breakfast, lunch, dinner, snack.`;
 }
 
 const aiProviders = [
@@ -50,9 +50,9 @@ const aiProviders = [
     key: () => process.env.GROQ_API_KEY,
     url: 'https://api.groq.com/openai/v1/chat/completions',
     model: () => process.env.GROQ_MODEL || 'openai/gpt-oss-120b',
-    // gpt-oss ar noklusējuma spriešanu iztērē visus atbildes tokenus domāšanai un atgriež nogrieztu
-    // vai tukšu atbildi (json_validate_failed); ar "low" atbilde ir pilna un ātra
-    options: (model) => (model.includes('gpt-oss') ? { reasoning_effort: 'low', max_completion_tokens: 6000 } : {})
+    // The default reasoning level can consume completion tokens and truncate the response.
+    // "low" leaves enough tokens for a complete response.
+    options: (model) => (model.includes('gpt-oss') ? { reasoning_effort: 'low', max_completion_tokens: 14000 } : {})
   }
 ];
 
@@ -75,15 +75,15 @@ async function callProvider(provider, prompt) {
     if (!result.ok) {
       const details = await result.text();
       console.error(`${provider.name} error`, result.status, details.slice(0, 500));
-      const error = new Error(`${provider.name} atbildēja ar kļūdu ${result.status}.`);
+      const error = new Error(`${provider.name} returned an error (${result.status}).`);
       error.status = result.status;
       throw error;
     }
     const data = await result.json();
-    // Nogriezta atbilde var būt derīgs JSON ar trūkstošām ēdienreizēm, tāpēc to neizmanto
+    // A truncated response may be valid JSON while missing meals, so reject it.
     if (data.choices?.[0]?.finish_reason === 'length') {
-      console.error(`${provider.name} atbilde nogriezta (sasniegts tokenu limits)`);
-      const error = new Error(`${provider.name} atbilde bija nepilna.`);
+      console.error(`${provider.name} response was truncated (completion token limit reached).`);
+      const error = new Error(`${provider.name} returned an incomplete response.`);
       error.status = 502;
       throw error;
     }
@@ -97,7 +97,7 @@ async function callProvider(provider, prompt) {
 async function askGemini(prompt) {
   const available = aiProviders.filter((provider) => provider.key());
   if (!available.length) {
-    const error = new Error('Nav iestatīta neviena MI atslēga (GEMINI_API_KEY vai GROQ_API_KEY).');
+    const error = new Error('No AI API key is configured (GEMINI_API_KEY or GROQ_API_KEY).');
     error.status = 503;
     throw error;
   }
@@ -105,7 +105,7 @@ async function askGemini(prompt) {
   for (const provider of available) {
     try {
       const answer = await callProvider(provider, prompt);
-      console.log(`Ēdienkarte ģenerēta ar ${provider.name}`);
+      console.log(`Meal plan generated with ${provider.name}.`);
       return answer;
     } catch (error) {
       lastError = error;
@@ -113,8 +113,8 @@ async function askGemini(prompt) {
     }
   }
   const error = new Error(lastError?.status === 429
-    ? 'MI pieprasījumu limits ir sasniegts. Mēģini pēc brīža.'
-    : 'MI pakalpojumi pašlaik nav pieejami. Mēģini pēc brīža.');
+    ? 'The AI request limit has been reached. Please try again shortly.'
+    : 'AI services are currently unavailable. Please try again shortly.');
   error.status = lastError?.status === 429 ? 429 : 502;
   error.retryable = true;
   return Promise.reject(error);

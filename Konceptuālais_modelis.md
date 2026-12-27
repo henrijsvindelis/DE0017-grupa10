@@ -12,7 +12,7 @@ Konceptuālais modelis ir balstīts uz prasību formulējumu (reģistrācija, di
 - Receptes sastāvdaļa: Saisttabula starp recepti un produktu. Norāda, cik gramu konkrētā produkta ir nepieciešams konkrētajā receptē.
 - Produkts: Pamata pārtikas produkts. Glabā produkta uzturvērtību uz 100 gramiem (kalorijas, olbaltumvielas, taukus, ogļhidrātus).
 - Birka: Klasifikators/iepriekš definēti birku saraksti. Tiek izmantota, lai atzīmētu Receptes vai norādītu klienta vēlamo diētas veidu Profilā.
-- Analīzes sesija: Konsultācija starp klientu un uztura speciālistu. Sasaista divus Lietotājus (klients un nutriciologs).
+- Analīzes sesija: Automātisks uztura un plāna analīze.
 
 ```mermaid
 classDiagram
@@ -80,7 +80,7 @@ classDiagram
 
     class AnalizesSesija["Analīzes sesija"] {
         Date datums_laiks
-        string statuss "pieteikta | notikusi | atcelta"
+
         string piezīmes
     }
 
@@ -94,7 +94,6 @@ classDiagram
     Profils "*" -- "*" Birka : vēlamais diētas veids
     Profils "*" -- "*" Produkts : izslēgti produkti
     Lietotajs "1" -- "*" AnalizesSesija : piesaka (klients)
-    Lietotajs "1" -- "*" AnalizesSesija : vada (nutriciologs)
     AnalizesSesija "*" --> "0..1" DietasPlans : iesaka
 ```
 
@@ -110,7 +109,7 @@ classDiagram
 | Receptes sastāvdaļa | Saista recepti ar produktu un norāda daudzumu gramos | 1.2 (Kaloriju rēķināšana) |
 | Produkts | Pamatprodukts ar uzturvērtību uz 100 g | 1.2 (Kaloriju rēķināšana) |
 | Birka | Marķējums filtrēšanai (piem., veģetārs), kas tiek izmantots gan receptēm, gan klienta preferencēm | 1.5 (Filtrēšana) |
-| Analīzes sesija | Klienta pieteikums dzīvesveida analīzei pie nutriciologa; rezultātā var tikt ieteikts plāns | 1.4 (Dzīvesveida analīze) |
+| Analīzes sesija | Automātisks uztura un plāna analīze, lai palīdzētu izvēlēties piemērotāko plānu | 1.4 (Dzīvesveida analīze) |
 
 ## 3. Aprēķinātie lielumi
 

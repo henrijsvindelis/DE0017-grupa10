@@ -25,6 +25,10 @@ const foodItemSchema = new mongoose.Schema({
     min: 0,
     required: function () { return this.type === 'food-item'; }
   },
+  kj_100g: {
+    type: Number,
+    min: 0
+  },
   protein_100g: {
     type: Number,
     min: 0,

@@ -49,6 +49,10 @@ button:disabled {
   cursor: not-allowed;
 }
 
+.pantry-search-input::-webkit-search-cancel-button {
+  display: none;
+}
+
 ::selection {
   background: #dce8d7;
   color: #173c32;

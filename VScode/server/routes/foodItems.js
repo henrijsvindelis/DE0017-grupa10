@@ -3,11 +3,12 @@ const mongoose = require('mongoose');
 
 const { escapeRegex } = require('../utils');
 const FoodItem = require('../models/FoodItem');
-const { requireUser } = require('../middleware/requireUser');
+const { optionalUser, requireUser } = require('../middleware/requireUser');
+const { visibleFoodItemFilter } = require('../services/foodItemVisibility');
 
 const router = express.Router();
 
-router.get('/api/food-items', async (request, response) => {
+router.get('/api/food-items', optionalUser, async (request, response) => {
   const { type } = request.query;
   if (!['food-item', 'recipe'].includes(type)) {
     return response.status(400).json({ error: 'Choose either recipe or food-item.' });
@@ -23,6 +24,19 @@ router.get('/api/food-items', async (request, response) => {
     const filter = { type };
     const query = String(request.query.q || '').trim().slice(0, 50);
     if (query) filter.name = { $regex: escapeRegex(query), $options: 'i' };
+    if (type === 'food-item') {
+      // Admins and nutritionists see unverified products so they can check them;
+      // other users see verified products and their own, visitors only verified ones
+      if (!request.user) filter.verified = { $ne: false };
+      else if (!isMenuEditor(request.user)) Object.assign(filter, visibleFoodItemFilter(request.user._id));
+    } else {
+      // Recipes that use a private (unverified) product are hidden. Only ingredient IDs are compared:
+      // matching product names against descriptions let any user hide public recipes.
+      const privateProductIds = await FoodItem.distinct('id', { type: 'food-item', verified: false });
+      if (privateProductIds.length) {
+        filter.$or = [{ ingredientIds: { $exists: false } }, { ingredientIds: { $nin: privateProductIds } }];
+      }
+    }
     const vegetarianOnly = request.query.vegetarian === 'true';
 
     let items;
@@ -58,6 +72,7 @@ router.get('/api/food-items', async (request, response) => {
       if (item.type === 'food-item') {
         Object.assign(savedItem, {
           kcal_100g: item.kcal_100g,
+          kj_100g: item.kj_100g,
           protein_100g: item.protein_100g,
           fat_100g: item.fat_100g,
           carbohydrates_100g: item.carbohydrates_100g,
